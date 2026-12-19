@@ -22,7 +22,7 @@ warehouse:
   duckdb_path: warehouse/local.duckdb
 
 bigquery:
-  project_id: ""            # empty = use local DuckDB. Env GOOGLE_CLOUD_PROJECT overrides.
+  project_id: "token-roi"   # empty = use local DuckDB. Env GOOGLE_CLOUD_PROJECT overrides.
   dataset: insurance_fake
   location: US
   maximum_bytes_billed: 2000000000       # 2 GB cap on every real query
