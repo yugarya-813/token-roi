@@ -19,22 +19,23 @@ ANSWERABLE = [q for q in BANK if q["answer_type"] != "cannot_answer"]
 def test_columns_and_ids():
     assert list(BANK[0]) == COLUMNS
     ids = [q["id"] for q in BANK]
-    assert len(ids) == len(set(ids)) == 20
+    assert len(ids) == len(set(ids)) == 100
 
 
 def test_mix():
-    assert Counter(q["difficulty"] for q in BANK) == {"easy": 6, "medium": 8, "hard": 4, "vague": 2}
+    assert Counter(q["difficulty"] for q in BANK) == {"easy": 30, "medium": 40, "hard": 20, "vague": 10}
     assert all(q["answer_type"] in ANSWER_TYPES for q in BANK)
     assert all(q["expected_level"] in ("L0", "L1", "L2", "L3") for q in BANK)
     cannot = [q for q in BANK if q["answer_type"] == "cannot_answer"]
-    assert len(cannot) == 2 and all(q["difficulty"] == "vague" and not q["gold_sql"] for q in cannot)
+    assert len(cannot) == 10 and all(q["difficulty"] == "vague" and not q["gold_sql"] for q in cannot)
 
 
 def test_expected_level_follows_traps():
-    l2_only = {"active_policy", "csat_optional"}  # knowable from L1 column descriptions
+    # traps an L1 column description already explains; the rest need L2 definitions
+    l1_ok = {"active_policy", "csat_optional", "member_vs_risk_state"}
     for q in BANK:
         traps = {t for t in q["traps"].split(";") if t}
-        if traps - l2_only:
+        if traps - l1_ok:
             assert q["expected_level"] in ("L2", "L3"), q["id"]
         if not traps:
             assert q["expected_level"] in ("L0", "L1"), q["id"]
@@ -65,6 +66,29 @@ def test_half_are_count_or_sum_where_a_trap_changes_the_answer():
                 naive = extract(c.execute(q["naive_sql"]).fetchall(), q["answer_type"])
                 changed += not grade(naive, gold, q["answer_type"], CFG["grading"]["rel_tol"])
     assert changed >= len(BANK) // 2
+
+
+def test_no_near_duplicate_questions():
+    from test_schema_docs import _norm_sql, _words
+    for i, a in enumerate(BANK):
+        for b in BANK[i + 1:]:
+            wa, wb = _words(a["question"]), _words(b["question"])
+            assert len(wa & wb) / len(wa | wb) < 0.8, (a["id"], b["id"])
+            if a["gold_sql"]:
+                assert _norm_sql(a["gold_sql"]) != _norm_sql(b["gold_sql"]), (a["id"], b["id"])
+
+
+def test_traps_change_the_answer_where_tagged():
+    """A trap tag on an answerable question means ignoring the traps gives a wrong answer."""
+    if not FULL_DB.exists():
+        pytest.skip("full local warehouse not built")
+    with duckdb.connect(str(FULL_DB), read_only=True) as c:
+        for q in ANSWERABLE:
+            if q["traps"]:
+                assert q["naive_sql"], q["id"]
+                gold = parse_gold(q["gold_answer"], q["answer_type"])
+                naive = extract(c.execute(q["naive_sql"]).fetchall(), q["answer_type"])
+                assert not grade(naive, gold, q["answer_type"], CFG["grading"]["rel_tol"]), q["id"]
 
 
 @pytest.mark.skipif(not FULL_DB.exists(), reason="full local warehouse not built")
