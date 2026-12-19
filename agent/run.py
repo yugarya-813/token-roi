@@ -118,10 +118,28 @@ class BigQueryEngine:
         return {"columns": cols, "rows": res["rows"], "bytes_estimated": est, "bytes_billed": res["bytes_billed"]}
 
 
+class BigQueryDryRun:
+    """bytes_estimated for DuckDB-dialect SQL: transpile to BigQuery, then a free dry run (cached)."""
+
+    def __init__(self, runner=None):
+        if runner is None:
+            from warehouse.bq import BigQueryRunner
+            runner = BigQueryRunner()
+        self.bq = runner
+
+    def __call__(self, sql: str) -> int:
+        import sqlglot
+        bq_sql = sqlglot.transpile(sql, read="duckdb", write="bigquery")[0]
+        return self.bq.dry_run(bq_sql)
+
+
 # ---------------------------------------------------------------- one run
 
 def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = None,
-                 reasoning: bool = False, cfg: dict | None = None, today: dt.date | None = None) -> dict:
+                 reasoning: bool = False, cfg: dict | None = None, today: dt.date | None = None,
+                 dry_run=None) -> dict:
+    """dry_run: optional callable(sql) -> bytes; used for bytes_estimated when the engine has none.
+    Its failure never fails the run (bytes_estimated NULL, reason in dry_run_error)."""
     cfg = cfg or load_config()
     max_retries = int(cfg["agent"]["max_sql_retries"])
     max_rows = int(cfg["agent"]["result_rows_to_llm"])
@@ -173,6 +191,14 @@ def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = N
         except AnswerParseError as e:
             answer, error = None, str(e)
 
+    bytes_estimated = (result or {}).get("bytes_estimated")
+    dry_run_error = None
+    if dry_run is not None and result is not None and bytes_estimated is None:
+        try:
+            bytes_estimated = int(dry_run(sql))
+        except Exception as e:  # noqa: BLE001
+            dry_run_error = f"{type(e).__name__}: {str(e).splitlines()[0][:300]}"
+
     gold = parse_gold(q["gold_answer"], q["answer_type"])
     correct = answer is not None and grade(answer, gold, q["answer_type"], cfg["grading"]["rel_tol"])
     tokens = {k: sum(getattr(c, k) for c in calls) for k in ("input_tokens", "output_tokens", "thinking_tokens")}
@@ -183,7 +209,7 @@ def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = N
         "question_id": q["id"], "difficulty": q["difficulty"], "context_level": level,
         "reasoning": reasoning, "model": model_name, **tokens,
         "llm_calls": len(calls), "sql_retries": retries,
-        "bytes_estimated": (result or {}).get("bytes_estimated"), "bytes_billed": bytes_billed,
+        "bytes_estimated": bytes_estimated, "bytes_billed": bytes_billed,
         # LLM latency as measured on each call (cached calls replay it) + query time measured now
         "latency_ms": sum(c.latency_ms for c in calls) + query_ms,
         "est_cost_usd": estimate_cost(model_name, tokens["input_tokens"], tokens["output_tokens"],
@@ -192,6 +218,7 @@ def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = N
         "created_at": dt.datetime.now(dt.timezone.utc).replace(tzinfo=None),
         "target": engine.name, "sql": sql, "answer": json.dumps(answer, default=str),
         "gold_answer": q["gold_answer"], "prompt_version": ctx.PROMPT_VERSION, "llm_cached": all_cached,
+        "dry_run_error": dry_run_error,
     }
 
 

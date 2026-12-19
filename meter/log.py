@@ -1,7 +1,7 @@
 """Run log: one row per run in logs/runs.duckdb, plus the cost ESTIMATE.
 
 Columns: the log row from CLAUDE.md, then target, sql, answer, gold_answer, prompt_version,
-llm_cached. Dollar figures are estimates: tokens x public paid price (meter/prices.yaml)
+llm_cached, dry_run_error. Columns added later are added to an existing log on open. Dollar figures are estimates: tokens x public paid price (meter/prices.yaml)
 + BigQuery bytes billed x on-demand price. We run on free tiers; nothing is billed.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ COLUMNS = [
     ("correct", "BOOLEAN"), ("error", "VARCHAR"), ("created_at", "TIMESTAMP"),
     # extra columns
     ("target", "VARCHAR"), ("sql", "VARCHAR"), ("answer", "VARCHAR"), ("gold_answer", "VARCHAR"),
-    ("prompt_version", "VARCHAR"), ("llm_cached", "BOOLEAN"),
+    ("prompt_version", "VARCHAR"), ("llm_cached", "BOOLEAN"), ("dry_run_error", "VARCHAR"),
 ]
 NAMES = [n for n, _ in COLUMNS]
 TIB = 1024 ** 4
@@ -64,6 +64,11 @@ class RunLog:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._con() as c:
             c.execute(f"CREATE TABLE IF NOT EXISTS runs ({', '.join(f'{n} {t}' for n, t in COLUMNS)})")
+            have = {r[0] for r in c.execute("SELECT column_name FROM information_schema.columns "
+                                            "WHERE table_name = 'runs'").fetchall()}
+            for n, t in COLUMNS:
+                if n not in have:
+                    c.execute(f"ALTER TABLE runs ADD COLUMN {n} {t.replace(' PRIMARY KEY', '')}")
 
     def _con(self):
         return duckdb.connect(str(self.path))
@@ -84,6 +89,11 @@ class RunLog:
                 """SELECT COUNT(*) FROM runs WHERE question_id = ? AND context_level = ? AND reasoning = ?
                    AND model = ? AND target = ? AND prompt_version = ?""",
                 [question_id, context_level, reasoning, model, target, prompt_version]).fetchone()[0] > 0
+
+    def update_bytes(self, run_id: str, bytes_estimated: int | None, dry_run_error: str | None) -> None:
+        with self._con() as c:
+            c.execute("UPDATE runs SET bytes_estimated = ?, dry_run_error = ? WHERE run_id = ?",
+                      [bytes_estimated, dry_run_error, run_id])
 
     def query(self, sql: str, params: list | None = None):
         with self._con() as c:
