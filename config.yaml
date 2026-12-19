@@ -1,0 +1,33 @@
+# Central settings. No secrets here: keys come from environment variables.
+
+models:
+  main: gemini-3.5-flash-lite     # higher free daily limit
+  compare: gemini-3.8-flash       # small comparisons only
+  backup_ollama: qwen2.5-coder:7b # local CPU fallback (slow)
+
+data:
+  seed: 42
+  scale: 1.0                # 1.0 = about 1 GB total; tests use 0.001
+  start_date: "2024-01-01"
+  end_date: "2026-11-30"
+  out_dir: data/out
+  base_rows:                # rows at scale 1.0
+    members: 300000
+    policies: 500000
+    claims: 5500000
+    service_calls: 1000000
+    # payments are derived from paid claims (about 2M at scale 1.0)
+
+warehouse:
+  duckdb_path: warehouse/local.duckdb
+
+bigquery:
+  project_id: ""            # empty = use local DuckDB. Env GOOGLE_CLOUD_PROJECT overrides.
+  dataset: insurance_fake
+  location: US
+  maximum_bytes_billed: 2000000000       # 2 GB cap on every real query
+  monthly_bytes_budget: 800000000000     # grid stops before 800 GB billed per month
+
+query_cache_dir: cache/queries  # results cached by SQL text, so a query never runs twice
+
+value_of_right_answer: 1.00     # dollars, editable in the UI

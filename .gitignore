@@ -1,0 +1,21 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# generated data, logs, caches
+logs/
+data/out/
+cache/
+*.duckdb
+*.duckdb.wal
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# frontend
+node_modules/
+frontend/dist/
