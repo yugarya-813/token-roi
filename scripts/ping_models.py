@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common.config import load_config, load_env  # noqa: E402
+from common.retry import call_with_retry, retry_settings  # noqa: E402
 
 
 def scrub(text: str, key: str) -> str:
@@ -28,11 +29,14 @@ def main() -> int:
     from google import genai
 
     client = genai.Client(api_key=key)
-    models = {k: v for k, v in load_config()["models"].items() if not k.endswith("ollama")}
+    cfg = load_config()
+    retry = retry_settings(cfg)
+    models = {k: v for k, v in cfg["models"].items() if not k.endswith("ollama")}
     failed = []
     for role, name in models.items():
         try:
-            r = client.models.generate_content(model=name, contents="say hi")
+            r = call_with_retry(lambda: client.models.generate_content(model=name, contents="say hi"),
+                                label=name, **retry)
             u = r.usage_metadata
             print(f"OK   {role:<8} {name:<28} reply={(r.text or '').strip()[:60]!r}  "
                   f"in={u.prompt_token_count} out={u.candidates_token_count} "

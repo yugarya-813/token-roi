@@ -5,6 +5,12 @@ models:
   compare: gemini-3.8-flash       # small comparisons only
   backup_ollama: qwen2.5-coder:7b # local CPU fallback (slow)
 
+llm_retry:                # every LLM call goes through common/retry.py
+  max_attempts: 6
+  base_delay_s: 2           # exponential backoff with jitter: up to 2, 4, 8, 16, 32 s
+  max_delay_s: 60           # a 429 asking for a longer wait fails fast (daily quota used up)
+  retry_on: [429, 503]
+
 data:
   seed: 42
   scale: 1.0                # 1.0 = about 1 GB total; tests use 0.001
