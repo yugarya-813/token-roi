@@ -22,3 +22,9 @@ frontend/dist/
 
 # personal Claude Code instructions (not public)
 CLAUDE.local.md
+
+# frontend data export (derived from logs; rebuild with scripts/export_dashboard.py)
+frontend/public/data/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
