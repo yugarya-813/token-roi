@@ -4,9 +4,12 @@ Motion rules for the site, and effects saved for screens that aren't built yet.
 
 ## Rules (every effect)
 - One small reusable component per effect, in `frontend/src/effects/`.
-- Animate transform and opacity only. Durations 150-400 ms. One shared easing,
+- Animate transform and opacity only. Durations 200-500 ms. One shared easing,
   `cubic-bezier(0.2, 0.7, 0.2, 1)`, from `frontend/src/motion/tokens.ts` (`EASE`, `DUR`, `tween`).
-  Documented exception: `CheckDraw` draws SVG strokes with `pathLength`.
+- Value changes, bars, meters and the trend-line dot use the one shared spring (`SPRING`):
+  about 2.5% overshoot, settled in about 440 ms, never wobbly. `frontend/tests/motion.test.ts` checks it.
+- Documented SVG exceptions: `CheckDraw` and the trend-line draw-in animate `pathLength`;
+  the trend line's shape (`d`) moves to new values on the spring when the reasoning setting changes.
 - Every effect has a `prefers-reduced-motion` fallback that shows the final state
   (`useReducedMotion` in `frontend/src/motion/useReducedMotion.ts`).
 - Nothing loops forever. Nothing moves unless the user acted or it is the first load.
@@ -18,10 +21,14 @@ Motion rules for the site, and effects saved for screens that aren't built yet.
 | Text decode, once on first load | `DecodeText` | hero headline |
 | Tab pill glide (front edge leads) | `SegmentedControl` | context level L0-L3 |
 | Toggle squash | `SquashSwitch` | reasoning on/off |
-| Number odometer | `Odometer` | hero readouts; results (once in view) |
+| Number odometer (spring) | `Odometer` | hero readouts; results (once in view) |
+| Trend line: draw-in once, spring to new values, hover guide + dot + gliding tooltip | `Sparkline` | next to Tokens, Est. $, Chance right |
+| Bars grow from the baseline once in view (spring) | `Chart` in `pages/Home.tsx` | results |
+| Crosshair: guide line, dot, gliding tooltip (pointer and keyboard focus) | `useChartHover` in `pages/Home.tsx` | results bars |
+| Meter fill (spring, sliding window) | `TickRule` in `pages/Home.tsx` | hero token tick rule |
+| Card lift 2 px + brighter edge; press-in on controls | `.lift`, `:active` in `index.css`; `whileTap` on `MagneticButton` | ticket, route stops, stub panels; buttons |
 | Checkmark draw | `CheckDraw` | "Worth it" verdict |
 | Magnetic button (one button only) | `MagneticButton` | hero "See the results" |
-| Cursor token particles | `TokenParticles` | hero only; off for reduced motion and touch |
 | Dark-mode ink wipe | `InkThemeToggle` | nav |
 | Origin-aware menu | `OriginMenu` | mobile nav |
 | Skeleton handoff | `SkeletonHandoff` | results chart |

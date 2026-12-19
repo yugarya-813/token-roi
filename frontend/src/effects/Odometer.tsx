@@ -1,10 +1,10 @@
 import { motion, useInView } from "motion/react";
 import { useRef } from "react";
-import { DUR, EASE } from "../motion/tokens";
+import { spring } from "../motion/tokens";
 import { useReducedMotion } from "../motion/useReducedMotion";
 
 /**
- * Number odometer: each digit rolls (translateY) to its new value.
+ * Number odometer: each digit rolls (translateY) to its new value on the shared spring (tiny overshoot).
  * trigger "change": roll whenever value changes. trigger "inView": start at zeros, roll once when seen.
  */
 export function Odometer({ value, trigger = "change", active, className }: {
@@ -29,7 +29,7 @@ export function Odometer({ value, trigger = "change", active, className }: {
               className="odo-col"
               initial={false}
               animate={{ y: `${-d * 10}%` }}
-              transition={reduced ? { duration: 0 } : { duration: DUR.slow, ease: EASE, delay: trigger === "inView" ? i * 0.03 : 0 }}
+              transition={reduced ? { duration: 0 } : spring(trigger === "inView" ? i * 0.03 : 0)}
             >
               {DIGITS}
             </motion.span>

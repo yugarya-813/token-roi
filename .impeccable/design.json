@@ -259,21 +259,6 @@
           "#f9f3eb"
         ]
       },
-      "particle-light": {
-        "role": "primary",
-        "displayName": "Particle Amber (light)",
-        "canonical": "#c47d12",
-        "tonalRamp": [
-          "#392a13",
-          "#754a0b",
-          "#a3680f",
-          "#d28613",
-          "#eda63b",
-          "#f2bf73",
-          "#f8dbb0",
-          "#f9f4ec"
-        ]
-      },
       "housing": {
         "role": "neutral",
         "displayName": "Housing",
@@ -445,7 +430,6 @@
         "rule": "#2a2722",
         "rule-strong": "#3d382f",
         "accent-text": "#f2a93b",
-        "particle": "#f2a93b",
         "ticket": "#ede6d8"
       },
       "light": {
@@ -457,7 +441,6 @@
         "rule": "#d2c7b3",
         "rule-strong": "#b8ab94",
         "accent-text": "#9a5a06",
-        "particle": "#c47d12",
         "ticket": "#fbf8f1"
       }
     },

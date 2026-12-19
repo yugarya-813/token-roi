@@ -19,7 +19,6 @@ colors:
   muted-light: "#4b443a"
   faint-light: "#5f574b"
   amber-text-light: "#9a5a06"
-  particle-light: "#c47d12"
   housing: "#12110e"
   housing-rule: "#302c25"
   housing-muted: "#a9a193"
@@ -155,8 +154,8 @@ Layout is left-aligned and organized along one meter rule: a hairline row of tok
 A night-cab palette: warm blacks, paper off-white, and a single amber meter light.
 
 ### Primary
-- **Fare Amber** (#f2a93b): the active tariff pill, the primary button, the reasoning switch when on, lit token ticks, the final route stop, the "reasoning on" chart bars, cursor particles in dark mode, text selection and the focus ring. Text on amber is always **Amber Ink** (#17130c).
-- **Amber Text, light theme** (#9a5a06): amber used as text on the paper ground (the headline's accent word, the brand's "ROI"). Light-theme particles use #c47d12.
+- **Fare Amber** (#f2a93b): the active tariff pill, the primary button, the reasoning switch when on, lit token ticks, the final route stop, the "reasoning on" chart bars, text selection and the focus ring. Text on amber is always **Amber Ink** (#17130c).
+- **Amber Text, light theme** (#9a5a06): amber used as text on the paper ground (the headline's accent word, the brand's "ROI").
 
 ### Neutral
 - **Meter Black** (#0e0d0b): the dark-theme page ground.
@@ -251,7 +250,7 @@ The stub routes reuse the Display headline, an 19px Muted lede, and a housing-bl
 - **Do** keep the meter housing #12110e in both themes.
 - **Do** separate regions with 1px rules and tone, and keep content left-aligned in the 1520px container.
 - **Do** draw icons as inline SVG strokes in currentColor.
-- **Do** follow `docs/ui-motion.md` for motion: one effect per component in `frontend/src/effects/`, transform and opacity only, 150 to 400ms, the shared easing cubic-bezier(0.2, 0.7, 0.2, 1), a reduced-motion final state, nothing looping.
+- **Do** follow `docs/ui-motion.md` for motion: one effect per component in `frontend/src/effects/`, transform and opacity only (SVG exceptions listed there), 200 to 500ms, the shared easing cubic-bezier(0.2, 0.7, 0.2, 1) and the one shared spring for value changes, a reduced-motion final state, nothing looping.
 
 ### Don't:
 - **Don't** add a second accent hue, or use green, yellow or red outside the fare ticket's verdict.

@@ -30,6 +30,16 @@ test("hero quotes the sample question and the verdict follows the tariff", async
   expect(screen.getByText(/n = 457/)).toBeInTheDocument();
 });
 
+test("trend lines carry the logged values per level and the bars carry their tooltip text", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => summary })));
+  render(<MemoryRouter><Home /></MemoryRouter>);
+  expect(await screen.findByRole("img", { name: /^Tokens by context level: L0 1,446, L1 0, L2 3,504, L3 0$/ })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /^Chance right by context level: L0 7%/ })).toBeInTheDocument();
+  const tip = document.querySelector('.bar-track[data-tip="L2 · reasoning on · 70% right · n = 56 · est. $0.13 / 100 q"]');
+  expect(tip).not.toBeNull();
+  expect(document.querySelector(".particles, canvas")).toBeNull(); // cursor particles are gone
+});
+
 test("missing export shows how to create it", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => null })));
   vi.resetModules();

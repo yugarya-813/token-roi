@@ -1,25 +1,22 @@
 import { test } from "@playwright/test";
 import fs from "node:fs";
 
-// Not a pass/fail gate: records particle frame times and home-page screenshots for the report.
-test("particle frame time while the cursor sweeps the hero", async ({ page }) => {
+// Not a pass/fail gate: home-page screenshots for the report, plus one with the hover crosshair showing.
+test("screenshot hover crosshair", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await page.waitForTimeout(800);
-  const t0 = Date.now();
-  let i = 0;
-  while (Date.now() - t0 < 3000) {
-    const x = 200 + ((i * 37) % 1000), y = 220 + ((i * 23) % 360);
-    await page.mouse.move(x, y, { steps: 4 });
-    i++;
-  }
-  const frames: number[] = await page.evaluate(() => window.__tokenParticles?.frames ?? []);
-  const sorted = [...frames].sort((a, b) => a - b);
-  const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? 0;
-  const out = { frames: frames.length, avg_ms: frames.reduce((a, b) => a + b, 0) / (frames.length || 1), p95_ms: q(0.95), max_ms: q(1) };
-  fs.mkdirSync("test-results", { recursive: true });
-  fs.writeFileSync("test-results/particles.json", JSON.stringify(out, null, 2));
-  console.log("PARTICLES", JSON.stringify(out));
+  await page.waitForTimeout(900);
+  await page.locator("#results").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(700);
+  await page.locator(".bar-track").nth(5).hover();
+  await page.waitForTimeout(500);
+  await page.locator(".chart").screenshot({ path: "test-results/screens/hover-chart.png" });
+  await page.evaluate(() => scrollTo(0, 0));
+  const spark = page.locator(".spark").nth(2);
+  const b = (await spark.boundingBox())!;
+  await page.mouse.move(b.x + b.width * 0.66, b.y + b.height / 2);
+  await page.waitForTimeout(500);
+  await page.locator(".meter").screenshot({ path: "test-results/screens/hover-meter.png" });
 });
 
 for (const theme of ["dark", "light"] as const) {

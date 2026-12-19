@@ -1,5 +1,5 @@
-import { motion, useInView } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { animate, motion, useInView, useMotionValue } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 import { CheckDraw } from "../effects/CheckDraw";
 import { DecodeText } from "../effects/DecodeText";
 import { MagneticButton } from "../effects/MagneticButton";
@@ -7,9 +7,9 @@ import { Odometer } from "../effects/Odometer";
 import { SegmentedControl } from "../effects/SegmentedControl";
 import { SkeletonHandoff } from "../effects/SkeletonHandoff";
 import { SquashSwitch } from "../effects/SquashSwitch";
-import { TokenParticles } from "../effects/TokenParticles";
+import { Sparkline } from "../effects/Sparkline";
 import { fmtInt, fmtPct, fmtUsd, useSummary, type Summary, type SampleConfig } from "../data/summary";
-import { DUR, EASE } from "../motion/tokens";
+import { DUR, EASE, SPRING, spring } from "../motion/tokens";
 import { useReducedMotion } from "../motion/useReducedMotion";
 
 const LEVELS = ["L0", "L1", "L2", "L3"];
@@ -31,16 +31,23 @@ export function Home() {
 /* ------------------------------------------------------------------ hero */
 
 function Hero({ data, missing }: { data: Summary | null; missing: boolean }) {
-  const area = useRef<HTMLElement>(null);
   const [level, setLevel] = useState("L2");
   const [reasoning, setReasoning] = useState(false);
   const pick = (lv: string, r: boolean) => data?.sample.configs.find((c) => c.level === lv && c.reasoning === r) ?? null;
   const cfg = pick(level, reasoning);
   const base = data ? pick(data.sample.baseline.level, data.sample.baseline.reasoning) : null;
+  const active = LEVELS.indexOf(level);
+  // one trend line per key number: that number across L0-L3 for the current reasoning setting (logged runs only)
+  const trend = (get: (c: SampleConfig) => number, label: string, format: (v: number) => string) => {
+    if (!data) return null;
+    const row = (r: boolean) => LEVELS.map((lv) => { const c = pick(lv, r); return c ? get(c) : 0; });
+    const all = [...row(false), ...row(true)];
+    return <Sparkline values={row(reasoning)} labels={LEVELS} active={active} format={format} label={label}
+      domain={[Math.min(...all), Math.max(...all)]} />;
+  };
 
   return (
-    <section ref={area} className="hero" aria-labelledby="hero-title">
-      <TokenParticles area={area} />
+    <section className="hero" aria-labelledby="hero-title">
       <div className="wrap hero-grid" style={{ position: "relative", zIndex: 2 }}>
         <h1 id="hero-title" className="hero-h1"><DecodeText text="Read the fare before the query runs." accent="before" /></h1>
 
@@ -55,10 +62,13 @@ function Hero({ data, missing }: { data: Summary | null; missing: boolean }) {
             </p>
           </div>
           <Readout label="Tokens" value={cfg ? fmtInt(cfg.tokens) : "--"}
+            spark={trend((c) => c.tokens, "Tokens", fmtInt)}
             delta={cfg && base ? signed(cfg.tokens - base.tokens, fmtInt) : null} />
           <Readout label="Est. $ per 100 questions" value={cfg ? fmtUsd(cfg.est_usd * 100) : "--"}
+            spark={trend((c) => c.est_usd * 100, "Est. $ per 100 questions", fmtUsd)}
             delta={cfg && base ? signed((cfg.est_usd - base.est_usd) * 100, fmtUsd) : null} />
           <Readout label="Chance right" value={cfg ? fmtPct(cfg.chance_right) : "--"} className="chance-cell"
+            spark={trend((c) => c.chance_right, "Chance right", fmtPct)}
             delta={cfg && base ? `${signed(Math.round((cfg.chance_right - base.chance_right) * 100), String)} pts` : null}
             note={cfg ? `${cfg.chance_n} logged ${data!.sample.difficulty} questions` : undefined} />
           <div className="meter-cell question-cell">
@@ -96,11 +106,14 @@ function signed<T extends number>(n: T, fmt: (x: number) => string) {
   return n === 0 ? "±0" : n > 0 ? `+${fmt(n)}` : `-${fmt(-n)}`;
 }
 
-function Readout({ label, value, delta, note, className = "" }: { label: string; value: string; delta: string | null; note?: string; className?: string }) {
+function Readout({ label, value, delta, note, spark, className = "" }: {
+  label: string; value: string; delta: string | null; note?: string; spark?: ReactNode; className?: string;
+}) {
   return (
     <div className={`meter-cell readout-cell ${className}`}>
       <span className="label">{label}</span>
       <div className="readout">{value === "--" ? value : <Odometer value={value} />}</div>
+      {spark}
       <p className="delta">{delta ? <><b>{delta}</b> vs L0 without reasoning</> : "Baseline"}{note ? <><br />{note}</> : null}</p>
     </div>
   );
@@ -112,12 +125,21 @@ function TickRule({ tokens, baseline }: { tokens: number; baseline: number }) {
   const count = narrow ? TICKS / 2 : TICKS;
   const lit = Math.min(count, Math.round(tokens / per));
   const base = Math.min(count, Math.max(1, Math.round(baseline / per)));
+  const reduced = useReducedMotion();
+  const p = lit / count;
+  const t = reduced ? { duration: 0 } : SPRING;
+  const row = Array.from({ length: count }, (_, i) => <span key={i} data-base={i === base - 1 || undefined} />);
+  // The lit layer is a window that slides on the spring; its row slides back by the same amount, so the
+  // ticks stay put and only the lit edge moves (transform only).
   return (
     <>
       <div className="ticks" aria-hidden="true">
-        {Array.from({ length: count }, (_, i) => (
-          <span key={i} data-base={i === base - 1 || undefined} style={{ opacity: i < lit ? 1 : 0.14 }} />
-        ))}
+        <div className="ticks-inner">
+          <div className="ticks-row dim">{row}</div>
+          <motion.div className="ticks-clip" initial={false} animate={{ x: `${(p - 1) * 100}%` }} transition={t}>
+            <motion.div className="ticks-row" initial={false} animate={{ x: `${(1 - p) * 100}%` }} transition={t}>{row}</motion.div>
+          </motion.div>
+        </div>
       </div>
       <span className="label ticks-caption">Each tick = {per} tokens · notch = L0 without reasoning</span>
     </>
@@ -141,7 +163,7 @@ function Ticket({ cfg, data, missing }: { cfg: SampleConfig | null; data: Summar
   const v = cfg?.verdict;
   const play = `${cfg?.level}-${cfg?.reasoning}`;
   return (
-    <aside className="ticket" aria-live="polite" aria-label="Verdict">
+    <aside className="ticket lift" aria-live="polite" aria-label="Verdict">
       <TicketFeed play={play}>
       {missing ? (
         <p>No grid data yet. Run <code className="num">python scripts/export_dashboard.py</code> to print a ticket.</p>
@@ -208,7 +230,7 @@ function HowItWorks() {
         <h2 id="how-title">How a quote is made</h2>
         <ol className="route" style={{ listStyle: "none", padding: 0 }}>
           {STEPS.map((s) => (
-            <li key={s.title} className="stop">
+            <li key={s.title} className="stop lift">
               <h3>{s.title}</h3>
               <p>{s.body}</p>
             </li>
@@ -272,8 +294,9 @@ function Chart({ data }: { data: Summary }) {
   const seen = useInView(ref, { once: true, amount: 0.3 });
   const reduced = useReducedMotion();
   const stat = (lv: string, r: boolean) => data.by_config.find((c) => c.level === lv && c.reasoning === r);
+  const hover = useChartHover(ref, reduced);
   return (
-    <div ref={ref} className="chart">
+    <div ref={ref} className="chart" onPointerMove={hover.move} onPointerLeave={hover.leave} onFocus={hover.focus} onBlur={hover.blur}>
       <div className="chart-row head">
         <span className="label">Level</span>
         <span className="label">Accuracy</span>
@@ -288,10 +311,12 @@ function Chart({ data }: { data: Summary }) {
             <div className="bars">
               {[off, on].map((s, i) => s && s.accuracy != null && (
                 <div key={i} className="bar" data-on={i === 1 || undefined}>
-                  <div className="bar-track" role="img" aria-label={`${lv} reasoning ${i ? "on" : "off"}: ${fmtPct(s.accuracy)} right of ${s.n}`}>
+                  <div className="bar-track" role="img" tabIndex={0} data-acc={s.accuracy}
+                    data-tip={`${lv} · reasoning ${i ? "on" : "off"} · ${fmtPct(s.accuracy)} right · n = ${s.n}${s.avg_est_usd != null ? ` · est. ${fmtUsd(s.avg_est_usd * 100)} / 100 q` : ""}`}
+                    aria-label={`${lv} reasoning ${i ? "on" : "off"}: ${fmtPct(s.accuracy)} right of ${s.n}`}>
                     <motion.div className="bar-fill" initial={{ scaleX: reduced ? s.accuracy : 0 }}
                       animate={{ scaleX: seen || reduced ? s.accuracy : 0 }}
-                      transition={{ duration: reduced ? 0 : DUR.slow, ease: EASE, delay: reduced ? 0 : 0.12 + i * 0.06 }} />
+                      transition={reduced ? { duration: 0 } : spring(0.12 + i * 0.06)} />
                   </div>
                   <span className="bar-val"><Odometer value={fmtPct(s.accuracy)} trigger="inView" active={seen} /></span>
                 </div>
@@ -307,6 +332,58 @@ function Chart({ data }: { data: Summary }) {
         );
       })}
       <div className="legend"><span><i />Reasoning off</span><span><i className="on" />Reasoning on</span></div>
+      {hover.overlay}
     </div>
   );
+}
+
+/**
+ * Crosshair for the results bars: a vertical guide at the nearest bar's value, a dot on its end and a
+ * tooltip that glides (shared spring) from bar to bar. Pointer (not touch) and keyboard focus.
+ */
+function useChartHover(ref: React.RefObject<HTMLDivElement | null>, reduced: boolean) {
+  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const [text, setText] = useState("");
+  const tipEl = useRef<HTMLSpanElement>(null);
+  const shown = useRef(false);
+  const gx = useMotionValue(0), dy = useMotionValue(0), tx = useMotionValue(0), ty = useMotionValue(0);
+
+  const pick = (track: HTMLElement) => {
+    const chart = ref.current!.getBoundingClientRect(), r = track.getBoundingClientRect();
+    const acc = Number(track.dataset.acc);
+    setTip({ x: r.left - chart.left + acc * r.width, y: r.top - chart.top + r.height / 2, text: track.dataset.tip ?? "" });
+    setText(track.dataset.tip ?? "");
+  };
+  const move = (e: PointerEvent) => {
+    if (e.pointerType === "touch" || !ref.current) return;
+    let best: HTMLElement | null = null, dist = Infinity;
+    ref.current.querySelectorAll<HTMLElement>(".bar-track").forEach((t) => {
+      const r = t.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - e.clientY);
+      if (d < dist) { dist = d; best = t; }
+    });
+    if (best) pick(best);
+  };
+  const focus = (e: FocusEvent) => { if ((e.target as HTMLElement).classList.contains("bar-track")) pick(e.target as HTMLElement); };
+  const leave = () => setTip(null);
+  const blur = (e: FocusEvent) => { if (!ref.current?.contains(e.relatedTarget as Node | null)) setTip(null); };
+
+  useLayoutEffect(() => {
+    if (!tip || !ref.current) { shown.current = false; return; }
+    const cw = ref.current.clientWidth, tw = tipEl.current?.offsetWidth ?? 0, th = tipEl.current?.offsetHeight ?? 0;
+    const nx = tip.x + 14 + tw > cw ? tip.x - 14 - tw : tip.x + 14;
+    const ny = tip.y - th / 2;
+    if (!shown.current || reduced) { gx.jump(tip.x); dy.jump(tip.y); tx.jump(nx); ty.jump(ny); shown.current = true; return; }
+    [[gx, tip.x], [dy, tip.y], [tx, nx], [ty, ny]].forEach(([v, to]) => animate(v as typeof gx, to as number, SPRING));
+  }, [tip]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fade = { duration: reduced ? 0 : DUR.fast, ease: EASE };
+  const on = { opacity: tip ? 1 : 0 };
+  const overlay = (
+    <div className="chart-hover" aria-hidden="true">
+      <motion.span className="chart-guide" style={{ x: gx }} initial={false} animate={on} transition={fade} />
+      <motion.span className="chart-dot" style={{ x: gx, y: dy }} initial={false} animate={on} transition={fade} />
+      <motion.span ref={tipEl} className="chart-tip" style={{ x: tx, y: ty }} initial={false} animate={on} transition={fade}>{text}</motion.span>
+    </div>
+  );
+  return { move, focus, leave, blur, overlay };
 }

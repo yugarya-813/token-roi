@@ -24,7 +24,8 @@ export function MagneticButton({ children, onClick, className }: { children: Rea
   const leave = () => [x, y, lx, ly].forEach((v) => animate(v, 0, tween(DUR.base)));
 
   return (
-    <motion.button ref={ref} type="button" className={className} style={{ x, y }} onPointerMove={move} onPointerLeave={leave} onClick={onClick}>
+    <motion.button ref={ref} type="button" className={className} style={{ x, y }} onPointerMove={move} onPointerLeave={leave} onClick={onClick}
+      whileTap={reduced ? undefined : { scale: 0.97 }} transition={{ scale: tween(DUR.fast) }}>
       <motion.span style={{ x: lx, y: ly, display: "inline-flex", alignItems: "center", gap: "0.6em" }}>{children}</motion.span>
     </motion.button>
   );

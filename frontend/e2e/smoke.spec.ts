@@ -67,6 +67,57 @@ test("reduced motion: headline and numbers show final state", async ({ browser }
   const page = await ctx.newPage();
   await page.goto("/");
   await expect(page.locator(".hero h1 span[style*='absolute']")).toHaveCount(0);
-  expect(await page.locator(".particles").evaluate((c: HTMLCanvasElement) => c.width)).toBe(300); // never sized: effect off
+  // trend lines are drawn in full at once, with no draw-in
+  await expect(page.locator(".spark-line").first()).toBeVisible();
   await ctx.close();
+});
+
+test("cursor particles are gone", async ({ page }) => {
+  await page.goto("/");
+  await page.mouse.move(300, 300);
+  await page.mouse.move(700, 400, { steps: 8 });
+  await expect(page.locator("canvas")).toHaveCount(0);
+});
+
+test("results chart: crosshair tooltip glides between bars, follows keyboard focus", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.locator("#results").scrollIntoViewIfNeeded();
+  const tip = page.locator(".chart-tip");
+  const tracks = page.locator(".bar-track");
+  await expect(tracks).toHaveCount(8);
+  await tracks.nth(0).hover();
+  await expect(tip).toHaveCSS("opacity", "1");
+  await expect(tip).toContainText(/^L0 · reasoning off · \d+% right · n = \d+ · est\. \$[\d.]+ \/ 100 q$/);
+  await expect(page.locator(".chart-guide")).toHaveCSS("opacity", "1");
+  await tracks.nth(5).hover();
+  await expect(tip).toContainText(/^L2 · reasoning on/);
+  await page.mouse.move(5, 5);
+  await expect(tip).toHaveCSS("opacity", "0");
+  await tracks.nth(2).focus();
+  await expect(tip).toContainText(/^L1 · reasoning off/);
+  await expect(tip).toHaveCSS("opacity", "1");
+  expect(errors).toEqual([]);
+});
+
+test("hero trend lines: hover tooltip per level, dot moves with the tariff", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const spark = page.locator(".spark").first();
+  await expect(spark).toHaveAttribute("aria-label", /^Tokens by context level: L0 [\d,]+, L1 [\d,]+, L2 [\d,]+, L3 [\d,]+$/);
+  const box = (await spark.boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  const tip = spark.locator(".spark-tip");
+  await expect(tip).toHaveCSS("opacity", "1");
+  await expect(tip).toContainText(/^L0 · [\d,]+$/);
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 });
+  await expect(tip).toContainText(/^L3 · /);
+  const dot = spark.locator(".spark-dot");
+  const at = async () => (await dot.boundingBox())!.x;
+  await page.waitForTimeout(600);
+  const l2 = await at();
+  await page.getByRole("radio", { name: "L0" }).click();
+  await page.waitForTimeout(600);
+  expect(await at()).toBeLessThan(l2 - 20);
 });

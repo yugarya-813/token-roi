@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "../motion/useReducedMotion";
 
 const GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789$#%";
-const TOTAL_MS = 600;
+const TOTAL_MS = 500;
 let played = false; // once per page load, never again on navigation or scroll
 
 /** Headline text that scrambles briefly on first load, then resolves left to right. */
