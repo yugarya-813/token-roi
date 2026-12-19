@@ -1,0 +1,654 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T10:05:23.280319+00:00",
+  "title": "Design System: Token ROI Tracker",
+  "extensions": {
+    "colorMeta": {
+      "meter-black": {
+        "role": "neutral",
+        "displayName": "Meter Black",
+        "canonical": "#0e0d0b",
+        "tonalRamp": [
+          "#292723",
+          "#474238",
+          "#645d4f",
+          "#817765",
+          "#a19887",
+          "#bcb6a9",
+          "#d9d5ce",
+          "#f3f3f1"
+        ]
+      },
+      "panel-black": {
+        "role": "neutral",
+        "displayName": "Panel Black",
+        "canonical": "#151411",
+        "tonalRamp": [
+          "#292724",
+          "#464339",
+          "#635e50",
+          "#7f7967",
+          "#9f9a89",
+          "#bbb7aa",
+          "#d8d6cf",
+          "#f3f3f1"
+        ]
+      },
+      "rule-dark": {
+        "role": "neutral",
+        "displayName": "Rule (dark)",
+        "canonical": "#2a2722",
+        "tonalRamp": [
+          "#292724",
+          "#464139",
+          "#635c50",
+          "#7f7667",
+          "#9f9789",
+          "#bbb5aa",
+          "#d8d5cf",
+          "#f3f2f1"
+        ]
+      },
+      "rule-strong-dark": {
+        "role": "neutral",
+        "displayName": "Strong Rule (dark)",
+        "canonical": "#3d382f",
+        "tonalRamp": [
+          "#292723",
+          "#484237",
+          "#655d4e",
+          "#827764",
+          "#a29886",
+          "#bcb5a9",
+          "#d9d5ce",
+          "#f3f3f1"
+        ]
+      },
+      "paper-text": {
+        "role": "neutral",
+        "displayName": "Paper Text",
+        "canonical": "#ede6d8",
+        "tonalRamp": [
+          "#2f291e",
+          "#574828",
+          "#7a6438",
+          "#9d8148",
+          "#bba16c",
+          "#cfbc96",
+          "#e4d9c4",
+          "#f5f3ef"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted (dark)",
+        "canonical": "#b3ab9d",
+        "tonalRamp": [
+          "#292723",
+          "#484238",
+          "#655c4e",
+          "#817764",
+          "#a19886",
+          "#bcb5a9",
+          "#d9d5ce",
+          "#f3f3f1"
+        ]
+      },
+      "faint-dark": {
+        "role": "neutral",
+        "displayName": "Faint (dark)",
+        "canonical": "#8f887b",
+        "tonalRamp": [
+          "#282724",
+          "#45413b",
+          "#615b52",
+          "#7c7669",
+          "#9d978b",
+          "#b9b4ac",
+          "#d7d5d0",
+          "#f3f2f2"
+        ]
+      },
+      "fare-amber": {
+        "role": "primary",
+        "displayName": "Fare Amber",
+        "canonical": "#f2a93b",
+        "tonalRamp": [
+          "#3a2a12",
+          "#784b08",
+          "#a7690b",
+          "#d7870e",
+          "#f2a736",
+          "#f5c070",
+          "#fadbae",
+          "#f9f4ec"
+        ]
+      },
+      "amber-ink": {
+        "role": "primary",
+        "displayName": "Amber Ink",
+        "canonical": "#17130c",
+        "tonalRamp": [
+          "#2d281f",
+          "#54452c",
+          "#75613d",
+          "#977d4f",
+          "#b69d72",
+          "#cbb99a",
+          "#e1d7c6",
+          "#f5f3f0"
+        ]
+      },
+      "paper-ground": {
+        "role": "neutral",
+        "displayName": "Paper Ground",
+        "canonical": "#efe8da",
+        "tonalRamp": [
+          "#2f291d",
+          "#594826",
+          "#7d6536",
+          "#a08245",
+          "#bea269",
+          "#d1bd94",
+          "#e5d9c2",
+          "#f5f3ef"
+        ]
+      },
+      "paper-surface": {
+        "role": "neutral",
+        "displayName": "Paper Surface",
+        "canonical": "#e6ddcc",
+        "tonalRamp": [
+          "#2e291e",
+          "#56462a",
+          "#78633b",
+          "#9a7f4b",
+          "#b99f6f",
+          "#cdbb98",
+          "#e2d8c5",
+          "#f5f3f0"
+        ]
+      },
+      "rule-light": {
+        "role": "neutral",
+        "displayName": "Rule (light)",
+        "canonical": "#d2c7b3",
+        "tonalRamp": [
+          "#2c2820",
+          "#50442f",
+          "#706042",
+          "#907b55",
+          "#af9c78",
+          "#c6b89f",
+          "#dfd7c9",
+          "#f4f3f0"
+        ]
+      },
+      "rule-strong-light": {
+        "role": "neutral",
+        "displayName": "Strong Rule (light)",
+        "canonical": "#b8ab94",
+        "tonalRamp": [
+          "#2b2822",
+          "#4d4333",
+          "#6b5e47",
+          "#8a795c",
+          "#aa9a7e",
+          "#c2b7a3",
+          "#dcd6cb",
+          "#f4f3f1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#17140f",
+        "tonalRamp": [
+          "#2b2721",
+          "#4d4332",
+          "#6c5e46",
+          "#8b795b",
+          "#aa9a7d",
+          "#c3b7a2",
+          "#ddd6cb",
+          "#f4f3f1"
+        ]
+      },
+      "muted-light": {
+        "role": "neutral",
+        "displayName": "Muted (light)",
+        "canonical": "#4b443a",
+        "tonalRamp": [
+          "#292723",
+          "#484138",
+          "#655b4e",
+          "#817564",
+          "#a29686",
+          "#bcb4a9",
+          "#d9d5ce",
+          "#f3f2f1"
+        ]
+      },
+      "faint-light": {
+        "role": "neutral",
+        "displayName": "Faint (light)",
+        "canonical": "#5f574b",
+        "tonalRamp": [
+          "#292724",
+          "#474138",
+          "#645b4f",
+          "#807565",
+          "#a09687",
+          "#bcb4a9",
+          "#d9d5cf",
+          "#f3f2f1"
+        ]
+      },
+      "amber-text-light": {
+        "role": "primary",
+        "displayName": "Amber Text (light)",
+        "canonical": "#9a5a06",
+        "tonalRamp": [
+          "#3b2911",
+          "#7b4805",
+          "#ac6407",
+          "#dd8109",
+          "#f7a131",
+          "#f9bc6c",
+          "#fcd9ac",
+          "#f9f3eb"
+        ]
+      },
+      "particle-light": {
+        "role": "primary",
+        "displayName": "Particle Amber (light)",
+        "canonical": "#c47d12",
+        "tonalRamp": [
+          "#392a13",
+          "#754a0b",
+          "#a3680f",
+          "#d28613",
+          "#eda63b",
+          "#f2bf73",
+          "#f8dbb0",
+          "#f9f4ec"
+        ]
+      },
+      "housing": {
+        "role": "neutral",
+        "displayName": "Housing",
+        "canonical": "#12110e",
+        "tonalRamp": [
+          "#292823",
+          "#484438",
+          "#645f4e",
+          "#817a64",
+          "#a19b87",
+          "#bcb7a9",
+          "#d9d6ce",
+          "#f3f3f1"
+        ]
+      },
+      "housing-rule": {
+        "role": "neutral",
+        "displayName": "Housing Rule",
+        "canonical": "#302c25",
+        "tonalRamp": [
+          "#292723",
+          "#484238",
+          "#655c4e",
+          "#827764",
+          "#a29886",
+          "#bcb5a9",
+          "#d9d5ce",
+          "#f3f3f1"
+        ]
+      },
+      "housing-muted": {
+        "role": "neutral",
+        "displayName": "Housing Muted",
+        "canonical": "#a9a193",
+        "tonalRamp": [
+          "#292724",
+          "#474239",
+          "#635c4f",
+          "#807666",
+          "#a09788",
+          "#bbb5aa",
+          "#d9d5cf",
+          "#f3f2f1"
+        ]
+      },
+      "ticket-stock-light": {
+        "role": "neutral",
+        "displayName": "Ticket Stock (light)",
+        "canonical": "#fbf8f1",
+        "tonalRamp": [
+          "#332b1a",
+          "#634e1c",
+          "#8b6d28",
+          "#b28c33",
+          "#cfac58",
+          "#ddc488",
+          "#ecddbc",
+          "#f6f4ee"
+        ]
+      },
+      "ticket-muted": {
+        "role": "neutral",
+        "displayName": "Ticket Muted",
+        "canonical": "#4f483d",
+        "tonalRamp": [
+          "#292723",
+          "#484238",
+          "#655c4e",
+          "#827664",
+          "#a29786",
+          "#bcb5a9",
+          "#d9d5ce",
+          "#f3f2f1"
+        ]
+      },
+      "verdict-green": {
+        "role": "tertiary",
+        "displayName": "Verdict Green",
+        "canonical": "#2c7a47",
+        "tonalRamp": [
+          "#1b3123",
+          "#225e37",
+          "#2f834c",
+          "#3da962",
+          "#62c684",
+          "#8fd6a7",
+          "#bfe8cd",
+          "#eff6f1"
+        ]
+      },
+      "verdict-yellow": {
+        "role": "tertiary",
+        "displayName": "Verdict Yellow",
+        "canonical": "#8a5d00",
+        "tonalRamp": [
+          "#3d2e0f",
+          "#805600",
+          "#b27800",
+          "#e69b00",
+          "#ffb929",
+          "#ffcd66",
+          "#ffe3a8",
+          "#faf5eb"
+        ]
+      },
+      "verdict-red": {
+        "role": "tertiary",
+        "displayName": "Verdict Red",
+        "canonical": "#a3332a",
+        "tonalRamp": [
+          "#341b19",
+          "#65201a",
+          "#8e2c25",
+          "#b6392f",
+          "#d35e55",
+          "#e08c85",
+          "#edbeba",
+          "#f7eeee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headline only (stub titles use the same face larger)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles."
+      },
+      "verdict": {
+        "displayName": "Verdict",
+        "purpose": "Verdict word on the fare ticket."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Route-stop titles."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "Meter drum readouts."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text."
+      },
+      "body-lead": {
+        "displayName": "Body Lead",
+        "purpose": "Section intro paragraphs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Mono uppercase field labels and column heads."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Primary button label."
+      }
+    },
+    "themes": {
+      "source": "frontend/src/index.css [data-theme]",
+      "dark": {
+        "default": true,
+        "ground": "#0e0d0b",
+        "surface": "#151411",
+        "text": "#ede6d8",
+        "muted": "#b3ab9d",
+        "faint": "#8f887b",
+        "rule": "#2a2722",
+        "rule-strong": "#3d382f",
+        "accent-text": "#f2a93b",
+        "particle": "#f2a93b",
+        "ticket": "#ede6d8"
+      },
+      "light": {
+        "ground": "#efe8da",
+        "surface": "#e6ddcc",
+        "text": "#17140f",
+        "muted": "#4b443a",
+        "faint": "#5f574b",
+        "rule": "#d2c7b3",
+        "rule-strong": "#b8ab94",
+        "accent-text": "#9a5a06",
+        "particle": "#c47d12",
+        "ticket": "#fbf8f1"
+      }
+    },
+    "shadows": [
+      {
+        "name": "ticket-drop",
+        "value": "0 18px 40px -18px rgb(0 0 0 / 0.55)",
+        "purpose": "Fare ticket only; the one lifted object."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "The single shared easing (EASE in frontend/src/motion/tokens.ts, --ease in CSS)."
+      },
+      {
+        "name": "dur-fast",
+        "value": "150ms",
+        "purpose": "Magnetic lean, exits, tick opacity, check tick stroke."
+      },
+      {
+        "name": "dur-base",
+        "value": "250ms",
+        "purpose": "Pill glide, switch squash, ticket feed, menu grow, check circle."
+      },
+      {
+        "name": "dur-slow",
+        "value": "400ms",
+        "purpose": "Odometer roll, ink theme wipe, bar fill, skeleton handoff."
+      },
+      {
+        "name": "pill-trail-delay",
+        "value": "80ms",
+        "purpose": "Segmented pill trailing edge lag."
+      },
+      {
+        "name": "focus-ring",
+        "value": "2px solid var(--accent); outline-offset: 3px",
+        "purpose": "Shared focus-visible ring."
+      },
+      {
+        "name": "rules",
+        "value": "docs/ui-motion.md",
+        "purpose": "Motion rules, built effects, and effects saved for later screens."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "640px"
+      },
+      {
+        "name": "nav-collapse",
+        "value": "760px"
+      },
+      {
+        "name": "hero-stack",
+        "value": "860px"
+      },
+      {
+        "name": "meter-reflow",
+        "value": "1100px"
+      },
+      {
+        "name": "container-max",
+        "value": "1520px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single magnetic go-lever; one per site.",
+      "html": "<button class=\"ds-btn-primary\">See the results <svg width=\"18\" height=\"18\" viewBox=\"0 0 18 18\" aria-hidden=\"true\"><path d=\"M9 3v12M4 10l5 5 5-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></svg></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:10px;font-family:'Big Shoulders Display Variable','Arial Narrow',sans-serif;font-weight:800;text-transform:uppercase;font-size:20px;letter-spacing:.02em;background:#f2a93b;color:#17130c;border:0;border-radius:999px;padding:16px 28px;cursor:pointer;transition:transform 150ms cubic-bezier(.2,.7,.2,1)}.ds-btn-primary:hover{transform:translate(2px,-1px)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:2px solid #f2a93b;outline-offset:3px}"
+    },
+    {
+      "name": "Tariff Buttons",
+      "kind": "custom",
+      "refersTo": "segmented-control",
+      "description": "Segmented control for context levels L0-L3 on the meter housing.",
+      "html": "<div class=\"ds-housing\"><div class=\"ds-seg\" role=\"radiogroup\" aria-label=\"Context level\"><button class=\"ds-seg-btn\">L0</button><button class=\"ds-seg-btn\">L1</button><button class=\"ds-seg-btn ds-on\">L2</button><button class=\"ds-seg-btn\">L3</button></div></div>",
+      "css": ".ds-housing{background:#12110e;padding:24px;border-radius:14px;border:1px solid #302c25}.ds-seg{display:flex;border:1px solid #302c25;border-radius:8px;padding:3px;width:280px}.ds-seg-btn{flex:1;font-family:'Martian Mono Variable',ui-monospace,monospace;font-size:18px;padding:10px 0;background:none;border:0;border-radius:6px;color:#a9a193;cursor:pointer}.ds-seg-btn:hover{color:#ede6d8}.ds-seg-btn.ds-on{background:#f2a93b;color:#17130c}.ds-seg-btn:active{transform:translateY(1px)}.ds-seg-btn:focus-visible{outline:2px solid #f2a93b;outline-offset:3px}"
+    },
+    {
+      "name": "Flag Switch",
+      "kind": "input",
+      "refersTo": "switch-track-on",
+      "description": "Reasoning on/off; the knob stretches while travelling and lands round.",
+      "html": "<div class=\"ds-housing\"><button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\"><span class=\"ds-track\"><span class=\"ds-knob\"></span></span><span class=\"ds-switch-label\">Reasoning on</span></button></div>",
+      "css": ".ds-housing{background:#12110e;padding:24px;border-radius:14px}.ds-switch{display:inline-flex;align-items:center;gap:12px;background:none;border:0;padding:0;color:#ede6d8;cursor:pointer}.ds-track{display:block;box-sizing:border-box;width:56px;height:30px;border-radius:999px;background:#f2a93b;padding:4px}.ds-knob{display:block;width:22px;height:22px;border-radius:999px;background:#17130c;transform:translateX(26px);transition:transform 250ms cubic-bezier(.2,.7,.2,1)}.ds-switch:hover .ds-knob{transform:translateX(24px)}.ds-switch:active .ds-knob{transform:translateX(26px) scaleX(1.2)}.ds-switch:focus-visible{outline:2px solid #f2a93b;outline-offset:3px}.ds-switch-label{font-family:'Martian Mono Variable',ui-monospace,monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase}"
+    },
+    {
+      "name": "Meter Readout",
+      "kind": "custom",
+      "refersTo": "meter-cell",
+      "description": "Drum-digit readout cell with label and delta vs L0.",
+      "html": "<div class=\"ds-cell\"><span class=\"ds-label\">Tokens</span><div class=\"ds-readout\">3,504</div><p class=\"ds-delta\"><b>+2,058</b> vs L0 without reasoning</p></div>",
+      "css": ".ds-cell{background:#12110e;color:#ede6d8;padding:24px 26px 22px;border-radius:14px;border:1px solid #302c25;width:220px}.ds-label{font-family:'Martian Mono Variable',ui-monospace,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a9a193}.ds-readout{font-family:'Martian Mono Variable',ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500;font-size:54px;line-height:1;letter-spacing:-.03em;margin-top:18px}.ds-delta{font-family:'Martian Mono Variable',ui-monospace,monospace;font-size:12px;color:#a9a193;margin:12px 0 0}.ds-delta b{color:#ede6d8;font-weight:500}"
+    },
+    {
+      "name": "Fare Ticket",
+      "kind": "card",
+      "refersTo": "fare-ticket",
+      "description": "Signature verdict receipt; the only element with a shadow.",
+      "html": "<aside class=\"ds-ticket\"><div class=\"ds-ticket-head\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 28 28\" aria-hidden=\"true\"><circle cx=\"14\" cy=\"14\" r=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M8.5 14.5l3.5 3.5 7-7.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"/></svg><span class=\"ds-verdict\">Worth it</span></div><p>The extra $0.05 buys 93 more right answers ($0.00052 each). Worth it.</p><div class=\"ds-rows\"><div><span>Est. $, value of a right answer</span><b>$1.00</b></div></div></aside>",
+      "css": ".ds-ticket{position:relative;width:360px;margin-top:8px;background:#ede6d8;color:#17140f;padding:22px 24px 26px;border-radius:0 0 4px 4px;box-shadow:0 18px 40px -18px rgb(0 0 0 / .55);font-family:'Schibsted Grotesk Variable',system-ui,sans-serif}.ds-ticket::before{content:'';position:absolute;left:0;right:0;top:-6px;height:6px;background:radial-gradient(circle at 5px 6px,#ede6d8 4px,transparent 4.5px) 0 0/10px 6px repeat-x}.ds-ticket-head{display:flex;align-items:center;gap:12px;color:#2c7a47}.ds-verdict{font-family:'Big Shoulders Display Variable','Arial Narrow',sans-serif;font-weight:800;text-transform:uppercase;font-size:40px;line-height:.95;letter-spacing:-.01em}.ds-ticket p{font-size:15px;line-height:1.5;margin:12px 0 0}.ds-rows{margin-top:14px;border-top:1px dashed #4f483d;padding-top:10px;font-family:'Martian Mono Variable',ui-monospace,monospace;font-size:11px;color:#4f483d}.ds-rows div{display:flex;justify-content:space-between;gap:12px}.ds-rows b{color:#17140f;font-weight:500}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "icon-button",
+      "description": "Top rail with brand, route links and the round theme toggle.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-brand\" href=\"#\">Token <span>ROI</span> Tracker</a><div class=\"ds-links\"><a href=\"#\" aria-current=\"page\">Ask</a><a href=\"#\">Results</a><a href=\"#\">Analysis</a><a href=\"#\">Settings</a><button class=\"ds-icon-btn\" aria-label=\"Switch theme\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M9 2a7 7 0 0 1 0 14z\" fill=\"currentColor\"/></svg></button></div></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 24px;border-bottom:1px solid #2a2722;background:#0e0d0b;color:#ede6d8;font-family:'Schibsted Grotesk Variable',system-ui,sans-serif}.ds-brand{font-family:'Big Shoulders Display Variable','Arial Narrow',sans-serif;font-weight:800;font-size:22px;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;color:#ede6d8}.ds-brand span{color:#f2a93b}.ds-links{display:flex;align-items:center;gap:30px;font-size:14px}.ds-links a{text-decoration:none;color:#b3ab9d}.ds-links a:hover,.ds-links a[aria-current=page]{color:#ede6d8}.ds-icon-btn{display:inline-grid;place-items:center;width:40px;height:40px;border:1px solid #3d382f;border-radius:999px;background:transparent;color:#ede6d8;cursor:pointer}.ds-icon-btn:hover{border-color:#ede6d8}.ds-icon-btn:active{transform:scale(.96)}.ds-icon-btn:focus-visible,.ds-links a:focus-visible,.ds-brand:focus-visible{outline:2px solid #f2a93b;outline-offset:3px}"
+    },
+    {
+      "name": "Progress Tag",
+      "kind": "chip",
+      "refersTo": "progress-tag",
+      "description": "Mono pill stating grid progress and sample size n.",
+      "html": "<span class=\"ds-tag\" tabindex=\"0\">Grid in progress, <b>n = 457</b> of 800 runs</span>",
+      "css": ".ds-tag{display:inline-block;font-family:'Martian Mono Variable',ui-monospace,monospace;font-size:12px;border:1px solid #3d382f;border-radius:999px;padding:8px 14px;color:#b3ab9d;background:#0e0d0b}.ds-tag b{color:#ede6d8;font-weight:500}.ds-tag:hover{border-color:#ede6d8}.ds-tag:active{border-color:#f2a93b}.ds-tag:focus-visible{outline:2px solid #f2a93b;outline-offset:3px}"
+    },
+    {
+      "name": "Results Bars",
+      "kind": "custom",
+      "refersTo": "meter",
+      "description": "One chart row: paired accuracy bars, reasoning off (text) and on (amber).",
+      "html": "<div class=\"ds-row\"><span class=\"ds-level\">L2</span><div class=\"ds-bars\"><div class=\"ds-bar\"><div class=\"ds-track\"><div class=\"ds-fill\" style=\"transform:scaleX(.96)\"></div></div><span>96%</span></div><div class=\"ds-bar ds-on\"><div class=\"ds-track\"><div class=\"ds-fill\" style=\"transform:scaleX(.98)\"></div></div><span>98%</span></div></div></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:72px 1fr;gap:20px;align-items:center;padding:18px 16px;border-bottom:1px solid #2a2722;background:#0e0d0b;color:#ede6d8;width:520px}.ds-level{font-family:'Big Shoulders Display Variable','Arial Narrow',sans-serif;font-weight:800;font-size:34px}.ds-bars{display:grid;gap:8px}.ds-bar{display:grid;grid-template-columns:1fr 64px;gap:12px;align-items:center;font-family:'Martian Mono Variable',ui-monospace,monospace;font-size:14px;text-align:right}.ds-track{position:relative;height:14px;background:#151411;border-radius:2px;overflow:hidden}.ds-fill{position:absolute;inset:0;transform-origin:0 50%;background:#ede6d8;border-radius:2px;transition:transform 400ms cubic-bezier(.2,.7,.2,1)}.ds-on .ds-fill{background:#f2a93b}.ds-bar:hover .ds-fill{opacity:.9}.ds-bar:active .ds-fill{opacity:.8}.ds-bar:focus-visible{outline:2px solid #f2a93b;outline-offset:3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Fare Meter",
+    "overview": "Every data question gets a fare quote before the ride. The site is built as a working taxi fare meter and its printed ticket: a matte black housing with tariff buttons, a flag switch and drum-digit readouts, and a thermal ticket on paper stock that prints the verdict. Nothing is decorative. Each part is a meter part, and each number on it comes from a logged run.\n\nThe meter housing stays black in both themes. Dark is the default: the page is the cab at night, with warm paper-white text and one amber light. In the light theme the ticket's paper becomes the ground and the housing reads as a block of ink on it. Amber means \"this is the active tariff, the thing you act on, or the meter is counting.\" It is never used as decoration.\n\nLayout is left-aligned and organized along one meter rule: a hairline row of token ticks under the readouts, and the same line idea reappears as the route of four stops in \"How a quote is made\" and as the rows of the results chart. The owner's confirmed rejections hold: no purple or blue gradient backgrounds, no glassmorphism cards, no emoji icons, no centered-everything layouts, no hype copy, no 3D.",
+    "keyCharacteristics": [
+      "Condensed uppercase display caps for every heading; monospaced tabular figures for every measured number and label.",
+      "One accent (fare amber); green, yellow and red appear only as verdict tones on the ticket.",
+      "Black meter housing in both themes; the theme swaps the ground around it.",
+      "Flat surfaces separated by hairline rules; the ticket is the only object that casts a shadow.",
+      "Motion is mechanical and user-triggered: drums roll, pills glide, tickets feed. See `docs/ui-motion.md`."
+    ],
+    "rules": [
+      {
+        "name": "The One Light Rule",
+        "body": "Amber is the only accent. If an element is amber, it must be active, actionable, or counting. A second accent hue is not allowed; verdict tones live on the ticket only.",
+        "section": "colors"
+      },
+      {
+        "name": "The Amber-Text Rule",
+        "body": "On the paper ground, amber as text uses #9a5a06, never #f2a93b. Amber fills (#f2a93b) stay the same in both themes and always carry #17130c text.",
+        "section": "colors"
+      },
+      {
+        "name": "The Housing Stays Black Rule",
+        "body": "The meter housing and stub panels keep #12110e in both themes. Theme changes repaint the ground, never the instrument.",
+        "section": "colors"
+      },
+      {
+        "name": "The Measured-in-Mono Rule",
+        "body": "A number that came from a logged run is set in Martian Mono with tabular figures. Display caps never carry a measured value.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Paper Rule",
+        "body": "Only the fare ticket lifts off the page. Cards, panels, chart rows and the meter housing stay flat.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do set every measured number in Martian Mono with tabular figures, and label dollar figures as \"est. $\".",
+      "Do show the sample size (\"n = ...\") wherever an accuracy or average appears.",
+      "Do keep Fare Amber (#f2a93b) for the active, actionable or counting element only, with Amber Ink (#17130c) on it.",
+      "Do use #9a5a06 for amber text on the light paper ground.",
+      "Do keep the meter housing #12110e in both themes.",
+      "Do separate regions with 1px rules and tone, and keep content left-aligned in the 1520px container.",
+      "Do draw icons as inline SVG strokes in currentColor.",
+      "Do follow `docs/ui-motion.md` for motion: one effect per component in `frontend/src/effects/`, transform and opacity only, 150 to 400ms, the shared easing cubic-bezier(0.2, 0.7, 0.2, 1), a reduced-motion final state, nothing looping."
+    ],
+    "donts": [
+      "Don't add a second accent hue, or use green, yellow or red outside the fare ticket's verdict.",
+      "Don't put shadows on the meter, panels or chart; the ticket drop (0 18px 40px -18px rgb(0 0 0 / 0.55)) is the only shadow.",
+      "Don't use purple or blue gradient backgrounds, glassmorphism or blurred cards, emoji icons, centered hero stacks, or hype copy.",
+      "Don't add small uppercase kicker lines above headings; mono labels name data fields, they do not introduce sections.",
+      "Don't reuse the magnetic effect on a second button.",
+      "Don't set measured values in the display face, or body copy in mono.",
+      "Don't add 3D, looping ambient motion, or another animation library."
+    ]
+  }
+}
