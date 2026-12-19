@@ -4,8 +4,7 @@
 - run(sql): real query. Always sets maximum_bytes_billed from config. Results are cached by
   SQL text, so the same query never runs twice. Every billed query is appended to a ledger;
   a query is refused if it could push this month's billed bytes past monthly_bytes_budget.
-- Read-only: anything but a single SELECT / WITH statement is refused. (The full guard for
-  agent SQL is agent/sql_guard.py, built in a later phase.)
+- Read-only: every query passes agent/sql_guard.py (BigQuery dialect) first.
 
 Unqualified table names resolve to the insurance_fake dataset, so the same SQL text runs
 on DuckDB and BigQuery.
@@ -16,16 +15,16 @@ import datetime as dt
 import decimal
 import hashlib
 import json
-import re
 from pathlib import Path
 from typing import Any
 
+from agent.sql_guard import SqlRejected, check
 from common.config import load_config, resolve
 
 MIN_BILL_PER_TABLE = 10 * 1024 * 1024  # BigQuery bills at least 10 MB per table referenced
 
 
-class NotReadOnly(ValueError):
+class NotReadOnly(SqlRejected):
     pass
 
 
@@ -38,11 +37,10 @@ class BudgetExceeded(RuntimeError):
 
 
 def assert_read_only(sql: str) -> None:
-    body = re.sub(r"--[^\n]*|/\*.*?\*/", " ", sql, flags=re.S).strip().rstrip(";").strip()
-    if ";" in body:
-        raise NotReadOnly("multiple statements are not allowed")
-    if not re.match(r"(?is)^(select|with)\b", body):
-        raise NotReadOnly("only SELECT / WITH queries are allowed")
+    try:
+        check(sql, "bigquery")
+    except SqlRejected as e:
+        raise NotReadOnly(str(e)) from e
 
 
 def sql_key(sql: str) -> str:
