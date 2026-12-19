@@ -8,8 +8,8 @@ import pytest
 
 from common import config as config_mod
 from common.config import load_config
-from warehouse.load import RowCountMismatch, bq_job_config, choose_target, load_bigquery, load_duckdb
-from warehouse.schema import TABLES, month_range, yyyymm
+from warehouse.load import LayoutChanged, MissingPartitions, RowCountMismatch, bq_job_config, choose_target, load_bigquery, load_duckdb
+from warehouse.schema import CLUSTER, PARTITION, TABLES, expected_months, month_range, yyyymm
 
 
 def _cfg(project=""):
@@ -83,15 +83,26 @@ def test_bq_job_config_layout():
     assert c.clustering_fields == ["state"]
     assert [f.name for f in c.schema] == [n for n, *_ in TABLES["claims"]]
     assert c.write_disposition == "WRITE_TRUNCATE"
+    p = bq_job_config("payments", (202401, 202612))
+    assert p.range_partitioning.field == "payment_month" and p.clustering_fields == ["claim_id"]
+    assert p.time_partitioning is None
     m = bq_job_config("members", (202401, 202612))
     assert m.range_partitioning is None and m.time_partitioning is None and m.clustering_fields is None
 
 
-def _mock_client(manifest, off_by=0):
+def _mock_client(manifest, off_by=0, drop_month=None, old_layout=False):
     client = MagicMock()
+    months = [str(m) for m in expected_months(manifest["start_date"], manifest["end_date"])]
+    client.list_partitions.side_effect = lambda tid: [m for m in months if m != drop_month]
     rows = {f"p.insurance_fake.{t}": v["rows"] for t, v in manifest["tables"].items()}
-    client.get_table.side_effect = lambda tid: SimpleNamespace(
-        num_rows=rows[tid] - (off_by if tid.endswith(".claims") else 0), num_bytes=1000)
+    def get_table(tid):
+        t = tid.rsplit(".", 1)[1]
+        part = None if old_layout and t == "payments" else PARTITION.get(t)
+        return SimpleNamespace(
+            num_rows=rows[tid] - (off_by if t == "claims" else 0), num_bytes=1000,
+            range_partitioning=SimpleNamespace(field=part) if part else None,
+            clustering_fields=None if old_layout and t == "payments" else CLUSTER.get(t))
+    client.get_table.side_effect = get_table
     return client
 
 
@@ -108,6 +119,29 @@ def test_load_bigquery_with_mock(small_data):
     r = claims_cfg.range_partitioning.range_
     assert (r.start, r.end) == month_range(manifest["start_date"], manifest["end_date"])
     client.query.assert_not_called()  # loading must never spend query bytes
+    assert [c.args[0] for c in client.list_partitions.call_args_list] == \
+        ["p.insurance_fake.claims", "p.insurance_fake.payments"]
+
+
+def test_load_bigquery_flags_missing_partition(small_data):
+    out, manifest = small_data
+    with pytest.raises(MissingPartitions, match="202405"):
+        load_bigquery(out, _cfg("p"), client=_mock_client(manifest, drop_month="202405"))
+
+
+def test_load_bigquery_refuses_layout_change(small_data):
+    out, manifest = small_data
+    client = _mock_client(manifest, old_layout=True)
+    with pytest.raises(LayoutChanged, match="bq rm -f -t p:insurance_fake.payments"):
+        load_bigquery(out, _cfg("p"), client=client)
+    loaded = [c.args[1] for c in client.load_table_from_file.call_args_list]
+    assert "p.insurance_fake.payments" not in loaded
+    client.delete_table.assert_not_called()  # the loader never deletes
+
+
+def test_expected_months():
+    ms = expected_months("2024-01-01", "2026-11-30")
+    assert len(ms) == 35 and ms[0] == 202401 and ms[11] == 202412 and ms[12] == 202501 and ms[-1] == 202611
 
 
 def test_load_bigquery_flags_dropped_partitions(small_data):

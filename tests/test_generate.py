@@ -61,6 +61,15 @@ def test_claim_month_matches_claim_date_and_partition_range(con):
     assert one(con, "SELECT count(DISTINCT claim_month) FROM claims") == 35
 
 
+def test_payments_member_and_month(con):
+    assert one(con, """SELECT count(*) FROM payments p JOIN claims c USING (claim_id)
+                       WHERE p.member_id <> c.member_id""") == 0
+    assert one(con, """SELECT count(*) FROM payments
+                       WHERE payment_month <> year(payment_date) * 100 + month(payment_date)""") == 0
+    lo, hi = month_range("2024-01-01", "2026-11-30")
+    assert one(con, f"SELECT count(*) FROM payments WHERE payment_month < {lo} OR payment_month >= {hi}") == 0
+
+
 def test_claims_inside_policy_window(con):
     assert one(con, """SELECT count(*) FROM claims c JOIN policies p USING (policy_id)
                        WHERE c.claim_date < p.start_date OR c.claim_date > coalesce(p.end_date, DATE '2026-11-30')""") == 0

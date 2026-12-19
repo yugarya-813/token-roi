@@ -51,7 +51,9 @@ TABLES: dict[str, list[tuple[str, str, bool]]] = {
     "payments": [
         ("payment_id", INT, False),
         ("claim_id", INT, False),
+        ("member_id", INT, False),     # copied from the claim, so member filters skip the claims join
         ("payment_date", DATE, False),
+        ("payment_month", INT, False), # YYYYMM of payment_date; partition column
         ("amount", MONEY, False),
         ("payment_type", STR, False),
         ("is_reversed", BOOL, False),
@@ -72,13 +74,23 @@ TABLES: dict[str, list[tuple[str, str, bool]]] = {
 # Integer-range partitioning on YYYYMM, not DATE partitioning: the BigQuery sandbox forces a
 # 60-day partition expiration on time-unit partitions, which would drop old claims. Range
 # partitions are not affected. Range bounds come from the data date range (see month_range).
-PARTITION = {"claims": "claim_month"}
-CLUSTER = {"claims": ["state"]}
+PARTITION = {"claims": "claim_month", "payments": "payment_month"}
+CLUSTER = {"claims": ["state"], "payments": ["claim_id"]}
 
 
 def yyyymm(date_str: str) -> int:
     """'2024-07-15' -> 202407."""
     return int(date_str[:4]) * 100 + int(date_str[5:7])
+
+
+def expected_months(start_date: str, end_date: str) -> list[int]:
+    """Every real YYYYMM from start to end inclusive, e.g. [202401, ..., 202611]."""
+    y, m = divmod(yyyymm(start_date), 100)
+    end, out = yyyymm(end_date), []
+    while y * 100 + m <= end:
+        out.append(y * 100 + m)
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
 
 
 def month_range(start_date: str, end_date: str) -> tuple[int, int]:

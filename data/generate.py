@@ -222,13 +222,14 @@ def gen_claims(rng, n_target, pol, d0, d1):
         "is_duplicate": is_dup,
     }
     orig = ~is_dup
-    return cols, {"claim_id": cols["claim_id"][orig], "paid": paid[allx][orig],
+    return cols, {"claim_id": cols["claim_id"][orig], "member_id": cols["member_id"][orig],
+                  "paid": paid[allx][orig],
                   "claimed": claimed[allx][orig], "report": report[allx][orig]}
 
 
 def gen_payments(rng, claims, d1):
     has = claims["paid"] > 0
-    cid, paid = claims["claim_id"][has], claims["paid"][has]
+    cid, paid, mid = claims["claim_id"][has], claims["paid"][has], claims["member_id"][has]
     claimed, report = claims["claimed"][has], claims["report"][has]
     n_c = len(cid)
 
@@ -249,6 +250,7 @@ def gen_payments(rng, claims, d1):
     exp_date = np.minimum(report[e] + rng.integers(10, 90, e.sum()), d1)
 
     p_claim = np.concatenate([cid[grp], cid[e]])
+    p_member = np.concatenate([mid[grp], mid[e]])
     p_date = np.concatenate([ind_date, exp_date])
     p_amt = np.concatenate([amt, exp_amt])
     p_type = np.concatenate([np.zeros(len(grp), np.int64), np.ones(e.sum(), np.int64)])
@@ -256,6 +258,7 @@ def gen_payments(rng, claims, d1):
     # reversals: 2% of payments reversed, each re-issued a few days later
     rev = rng.random(len(p_claim)) < 0.02
     p_claim = np.concatenate([p_claim, p_claim[rev]])
+    p_member = np.concatenate([p_member, p_member[rev]])
     p_amt = np.concatenate([p_amt, p_amt[rev]])
     p_type = np.concatenate([p_type, p_type[rev]])
     p_date = np.concatenate([p_date, np.minimum(p_date[rev] + rng.integers(1, 15, rev.sum()), d1)])
@@ -265,7 +268,9 @@ def gen_payments(rng, claims, d1):
     return {
         "payment_id": np.arange(1, len(order) + 1),
         "claim_id": p_claim[order],
+        "member_id": p_member[order],
         "payment_date": date_col(p_date[order]),
+        "payment_month": yyyymm_of(p_date[order]),
         "amount": p_amt[order],
         "payment_type": dict_col(p_type[order], ["indemnity", "expense"]),
         "is_reversed": is_rev[order],

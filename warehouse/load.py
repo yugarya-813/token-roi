@@ -17,11 +17,47 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common.config import load_config, resolve  # noqa: E402
-from warehouse.schema import CLUSTER, PARTITION, TABLES, bq_columns, month_range  # noqa: E402
+from warehouse.schema import CLUSTER, PARTITION, TABLES, bq_columns, expected_months, month_range  # noqa: E402
 
 
 class RowCountMismatch(RuntimeError):
     pass
+
+
+class MissingPartitions(RuntimeError):
+    pass
+
+
+class LayoutChanged(RuntimeError):
+    pass
+
+
+def check_layout(client, table_id: str, job_config) -> None:
+    """WRITE_TRUNCATE cannot change partitioning or clustering of an existing table.
+    Fail before uploading, with the command to drop the old table (this code never deletes)."""
+    from google.api_core.exceptions import NotFound
+    try:
+        old = client.get_table(table_id)
+    except NotFound:
+        return
+    def field(rp):
+        return getattr(rp, "field", None)
+    if (field(old.range_partitioning) != field(job_config.range_partitioning)
+            or (old.clustering_fields or None) != (job_config.clustering_fields or None)):
+        project, rest = table_id.split(".", 1)
+        raise LayoutChanged(
+            f"{table_id} exists with a different partitioning/clustering. Drop it, then rerun:\n"
+            f"  bq rm -f -t {project}:{rest}")
+
+
+def check_partitions(client, table_id: str, expected: list[int]) -> list[str]:
+    """Free metadata check (tabledata.list on $__PARTITIONS_SUMMARY__, no query job)."""
+    got = sorted(client.list_partitions(table_id))
+    want = [str(m) for m in expected]
+    missing, extra = sorted(set(want) - set(got)), sorted(set(got) - set(want))
+    if missing or extra:
+        raise MissingPartitions(f"{table_id}: missing partitions {missing}, unexpected {extra}")
+    return got
 
 
 def choose_target(cfg: dict, target: str = "auto") -> str:
@@ -94,8 +130,10 @@ def load_bigquery(data_dir: Path, cfg: dict, client=None) -> dict[str, int]:
     counts = {}
     for t in TABLES:
         table_id = f"{project}.{dataset}.{t}"
+        job_config = bq_job_config(t, months)
+        check_layout(client, table_id, job_config)
         with open(data_dir / f"{t}.parquet", "rb") as f:
-            job = client.load_table_from_file(f, table_id, job_config=bq_job_config(t, months))
+            job = client.load_table_from_file(f, table_id, job_config=job_config)
         job.result()
         meta = client.get_table(table_id)
         counts[t] = meta.num_rows
@@ -104,6 +142,9 @@ def load_bigquery(data_dir: Path, cfg: dict, client=None) -> dict[str, int]:
         hint = (f"Check that every {PARTITION[t]} value is inside the partition range {months} "
                 "and that no partition expiration is set.") if t in PARTITION else ""
         _check(t, manifest["tables"][t]["rows"], counts[t], hint)
+        if t in PARTITION:
+            parts = check_partitions(client, table_id, expected_months(manifest["start_date"], manifest["end_date"]))
+            print(f"  {'':<14} {len(parts)} {PARTITION[t]} partitions present ({parts[0]}..{parts[-1]})", flush=True)
     return counts
 
 

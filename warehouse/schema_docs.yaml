@@ -55,7 +55,9 @@ tables:
     columns:
       payment_id:   {description: Unique payment id., samples: [3948, 6760, 11016]}
       claim_id:     {description: Claim paid; joins to claims.claim_id., samples: [2146, 7820, 49859]}
+      member_id:    {description: Member on the claim (same as claims.member_id); joins to members.member_id., samples: [80160, 188947, 163205]}
       payment_date: {description: Date the payment was issued., samples: ["2024-01-23", "2024-01-27", "2024-01-31"]}
+      payment_month: {description: "Year and month of payment_date as an integer YYYYMM, e.g. 202607.", samples: [202401, 202512, 202610]}
       amount:       {description: Payment amount in US dollars (always positive)., samples: [38006.42, 218.02, 4615.46]}
       payment_type: {description: "indemnity (money to the member) or expense (claim handling cost).", samples: [indemnity, expense]}
       is_reversed:  {description: True if this payment was reversed (voided)., samples: [false, true]}
@@ -81,8 +83,9 @@ definitions:
   exclude_test_accounts:
     rule: >-
       Exclude internal test accounts from every figure about members, policies, claims,
-      payments and service calls. Join to members and filter on is_test_account.
-    sql: "JOIN members m ON m.member_id = c.member_id ... AND NOT m.is_test_account"
+      payments and service calls. Join to members and filter on is_test_account. Claims,
+      payments and service_calls all carry member_id, so join members directly.
+    sql: "JOIN members m ON m.member_id = c.member_id (or p.member_id, s.member_id) ... AND NOT m.is_test_account"
   exclude_duplicates:
     rule: >-
       Rows with claims.is_duplicate = TRUE are data-entry copies of a real claim. Exclude them
@@ -109,6 +112,7 @@ definitions:
   open_vs_reopened:
     rule: >-
       "Open" or "outstanding" claims are claims not yet closed: status 'open' or 'reopened'.
+      Reopened claims count as open.
     sql: "c.status IN ('open', 'reopened')"
   active_policy:
     rule: >-
@@ -135,6 +139,12 @@ definitions:
       Filter claims on claim_month (YYYYMM integer) for date ranges of whole months. The claims
       table is partitioned on it, so this scans far less data than filtering on claim_date.
     sql: "c.claim_month BETWEEN 202501 AND 202512"
+  payment_month_filter:
+    rule: >-
+      Filter payments on payment_month (YYYYMM integer) for whole-month date ranges. The payments
+      table is partitioned on it. Payments are never made before the claim, so payments on claims
+      filed in a period can also be filtered to payment_month at or after the period start.
+    sql: "p.payment_month BETWEEN 202601 AND 202603"
 
 examples:
   - question: How many wind claims on home policies did members living in Florida file in 2025?
@@ -153,8 +163,8 @@ examples:
       SELECT ROUND(SUM(p.amount), 2) AS total
       FROM payments p
       JOIN claims c ON c.claim_id = p.claim_id
-      JOIN members m ON m.member_id = c.member_id
-      WHERE p.payment_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31'
+      JOIN members m ON m.member_id = p.member_id
+      WHERE p.payment_month BETWEEN 202601 AND 202603
         AND c.product = 'renters'
         AND p.payment_type = 'indemnity'
         AND NOT p.is_reversed
