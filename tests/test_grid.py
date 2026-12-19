@@ -180,3 +180,14 @@ def test_status_report(bank, engine, tmp_path):
     text = status(CFG, log, FakeLLM(gold), bank)
     assert "8/24 runs done, 16 left" in text and "days left" in text
     assert "L0    off       1      1  100.0" in text and "L3    on" in text
+
+
+def test_save_snapshot_appends(tmp_path):
+    import datetime as dt
+    from scripts.grid_status import save_snapshot
+    p = tmp_path / "docs" / "grid_progress.md"
+    save_snapshot("first", p, dt.datetime(2026, 12, 19, 8, 0))
+    save_snapshot("second", p, dt.datetime(2026, 12, 20, 8, 0))
+    text = p.read_text(encoding="utf-8")
+    assert text.count("# Grid progress") == 1 and text.count("estimates") == 1
+    assert text.index("## 2026-12-19 08:00") < text.index("first") < text.index("## 2026-12-20 08:00") < text.index("second")

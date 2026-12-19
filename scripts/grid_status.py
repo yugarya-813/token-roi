@@ -1,18 +1,21 @@
 """Quick grid progress summary and accuracy by level so far.
 
     python scripts/grid_status.py
+    python scripts/grid_status.py --save      # also append a dated snapshot to docs/grid_progress.md
 
 Dollar figures are ESTIMATES (tokens x public paid price); nothing is billed on the free tier.
 """
 from __future__ import annotations
 
+import argparse
+import datetime as dt
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from agent import context as ctx  # noqa: E402
 from agent.llm import LLM  # noqa: E402
-from common.config import load_config  # noqa: E402
+from common.config import load_config, resolve  # noqa: E402
 from meter.log import RunLog  # noqa: E402
 from questions.check_gold import read_bank  # noqa: E402
 from scripts.run_grid import avg_calls_per_run, days_left, grid_plan  # noqa: E402
@@ -60,9 +63,32 @@ def status(cfg: dict, log: RunLog, llm: LLM, bank: list[dict]) -> str:
     return "\n".join(lines)
 
 
+HEADER = ("# Grid progress\n\nDated snapshots from `python scripts/grid_status.py --save`. "
+          "Dollar figures are estimates (tokens x public paid price).\n")
+
+
+def save_snapshot(text: str, path: Path, now: dt.datetime | None = None) -> None:
+    """Append one dated snapshot; earlier snapshots are kept."""
+    now = now or dt.datetime.now().astimezone()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = not path.exists()
+    with open(path, "a", encoding="utf-8") as f:
+        if new:
+            f.write(HEADER)
+        f.write(f"\n## {now:%Y-%m-%d %H:%M %Z}\n\n```\n{text}\n```\n")
+
+
 def main() -> int:
+    ap = argparse.ArgumentParser(description="Grid progress and accuracy so far.")
+    ap.add_argument("--save", action="store_true", help="append a dated snapshot to docs/grid_progress.md")
+    a = ap.parse_args()
     cfg = load_config()
-    print(status(cfg, RunLog(), LLM(cfg), read_bank()))
+    text = status(cfg, RunLog(), LLM(cfg), read_bank())
+    print(text)
+    if a.save:
+        path = resolve("docs/grid_progress.md")
+        save_snapshot(text, path)
+        print(f"\nsaved snapshot to {path}")
     return 0
 
 
