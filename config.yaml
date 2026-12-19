@@ -48,8 +48,17 @@ agent:
   max_sql_retries: 2            # SQL regenerations after a guard rejection or query error
   result_rows_to_llm: 50        # result rows shown to the model for the final answer
 
-llm_rate_limit_rpm: 10          # real LLM calls per minute (free tier safe)
-llm_daily_call_cap: 200         # hard stop on real LLM calls per UTC day
+llm_rate_limit_rpm: 13          # real LLM calls per minute (free tier: 15)
+llm_daily_call_cap: 450         # hard stop on real LLM calls per Pacific day (free tier: 500)
 llm_thinking_off:               # "reasoning off" per model; Gemini 3.x rejects thinking_budget=0
   default: {thinking_level: minimal}
   gemini-3.8-flash: {thinking_level: low}   # lowest level it accepts ("minimal" -> 400)
+llm_thinking_on:                # "reasoning on" per model
+  default: {thinking_level: high}
+
+grid:                           # scripts/run_grid.py
+  levels: [L0, L1, L2, L3]
+  reasoning: [false, true]
+  model: main
+  seed: 42                      # question order shuffle
+  min_calls_left: 4             # max calls per run: 1 SQL + 2 retries + 1 answer

@@ -50,7 +50,7 @@ def test_reasoning_off_uses_minimal_thinking(make):
     assert cfg.thinking_config.thinking_level.value.lower() == "minimal"
     assert cfg.response_mime_type == "application/json"
     llm.generate("p2", reasoning=True)
-    assert client.models.generate_content.call_args.kwargs["config"] is None
+    assert client.models.generate_content.call_args.kwargs["config"].thinking_config.thinking_level is not None
     llm.generate("p3", model="compare")
     cfg = client.models.generate_content.call_args.kwargs["config"]
     assert cfg.thinking_config.thinking_level.value.lower() == "low"
@@ -64,6 +64,16 @@ def test_cache_never_repeats_a_call(make):
     assert b.cached and (b.input_tokens, b.text) == (a.input_tokens, a.text)
     llm.generate("same prompt", reasoning=True)  # different settings -> new call
     assert client.models.generate_content.call_count == 2
+
+
+def test_reasoning_off_cache_key_unchanged(make):
+    """Adding the reasoning-on setting must not invalidate existing reasoning-off cache entries."""
+    import hashlib
+    import json as _json
+    llm, _, _ = make()
+    old = hashlib.sha256(_json.dumps({"model": "m", "reasoning": False, "json": True, "prompt": "p",
+                                      "thinking_off": {"thinking_level": "minimal"}}, sort_keys=True).encode()).hexdigest()
+    assert llm._key("m", "p", False, True) == old
 
 
 def test_retry_on_503(make):
@@ -93,3 +103,36 @@ def test_rate_limit_waits(make):
     llm.generate("a")
     llm.generate("b")
     assert sleeps and 0 < sleeps[-1] <= 2.0  # 30 rpm -> 2 s apart
+
+
+def test_daily_cap_uses_pacific_day(tmp_path):
+    import datetime as dt
+    import json as _json
+    ledger = tmp_path / "calls.jsonl"
+    # 07:30 UTC Dec 19 = 23:30 Pacific Dec 18; 08:30 UTC Dec 19 = 00:30 Pacific Dec 19
+    rows = [{"day": "2026-12-19", "at": "2026-12-19T07:30:00+00:00"},
+            {"day": "2026-12-19", "at": "2026-12-19T08:30:00+00:00"},
+            {"day": "2026-12-19", "at": "2026-12-19T09:00:00+00:00"}]
+    ledger.write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
+    now = dt.datetime(2026, 12, 19, 10, 0, tzinfo=dt.timezone.utc)  # 02:00 Pacific Dec 19
+    llm = LLM(CFG, client=MagicMock(), cache_dir=tmp_path / "c", ledger_path=ledger, now=lambda: now)
+    assert llm.calls_today() == 2 and llm.calls_left_today() == CFG["llm_daily_call_cap"] - 2
+
+
+def test_failed_attempts_count_toward_cap(make):
+    errs = [ApiErr(503)]
+
+    def fn(**kw):
+        if errs:
+            raise errs.pop(0)
+        return _resp()
+    llm, _, _ = make(fn)
+    llm.generate("p")
+    assert llm.calls_today() == 2  # one failed + one successful request
+
+
+def test_reasoning_on_uses_high_thinking(make):
+    llm, client, _ = make()
+    llm.generate("p", reasoning=True)
+    cfg = client.models.generate_content.call_args.kwargs["config"]
+    assert cfg.thinking_config.thinking_level.value.lower() == "high"
