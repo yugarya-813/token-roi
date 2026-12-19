@@ -1,0 +1,171 @@
+# Context for the agent, organized by context level.
+#   L0: table and column names only (taken from warehouse/schema.py, not from this file)
+#   L1: + `tables` (descriptions and sample values)
+#   L2: + `definitions` (business rules for every data trap)
+#   L3: + `examples` (3 questions with correct SQL; must not overlap questions/bank.csv)
+# All data is fake. Sample values are real values from the generated warehouse.
+
+tables:
+  members:
+    description: One row per member (customer). Includes internal test accounts.
+    columns:
+      member_id:       {description: Unique member id., samples: [3948, 6760, 11016]}
+      first_name:      {description: First name (fake)., samples: [Karen, Emily, William]}
+      last_name:       {description: Last name (fake)., samples: [Moore, Chen, Davis]}
+      birth_date:      {description: Date of birth., samples: ["1982-10-11", "1939-10-08", "1979-02-14"]}
+      gender:          {description: "Gender code: F, M or X.", samples: [F, M, X]}
+      state:           {description: Two-letter US state where the member lives (home state)., samples: [CA, TX, FL]}
+      zip:             {description: 5-digit ZIP code as text., samples: ["18970", "17969", "17277"]}
+      join_date:       {description: Date the member joined., samples: ["2020-03-11", "2022-08-16", "2015-11-08"]}
+      segment:         {description: "Customer segment: standard, preferred or senior.", samples: [standard, senior, preferred]}
+      is_test_account: {description: True for internal test accounts., samples: [false, true]}
+
+  policies:
+    description: One row per insurance policy. A member can hold several policies.
+    columns:
+      policy_id:      {description: Unique policy id., samples: [3948, 6760, 11016]}
+      member_id:      {description: Policy holder; joins to members.member_id., samples: [99198, 220691, 285810]}
+      product:        {description: "Product line: auto, home, renters or life.", samples: [auto, home, life]}
+      state:          {description: Two-letter state where the insured risk is located (risk state)., samples: [CA, TX, FL]}
+      start_date:     {description: Policy start date., samples: ["2024-01-30", "2026-04-04", "2023-11-25"]}
+      end_date:       {description: Policy end date; NULL while the policy is active., samples: ["2026-01-29", null]}
+      status:         {description: "Policy status: active, expired, cancelled or lapsed.", samples: [active, expired, cancelled]}
+      annual_premium: {description: Annual premium in US dollars., samples: [1275.15, 1184.93, 1306.84]}
+
+  claims:
+    description: One row per claim filed on a policy, 2024-01-01 to 2026-11-30. Largest table.
+    columns:
+      claim_id:       {description: Unique claim id., samples: [3948, 6760, 11016]}
+      policy_id:      {description: Policy claimed on; joins to policies.policy_id., samples: [285210, 65895, 361731]}
+      member_id:      {description: Member who filed; joins to members.member_id., samples: [286565, 158280, 146301]}
+      product:        {description: "Product line of the policy: auto, home, renters or life.", samples: [auto, home, renters]}
+      state:          {description: Risk state of the policy (copied from policies.state)., samples: [CA, TX, FL]}
+      claim_date:     {description: Date of the loss / date the claim is filed for., samples: ["2024-01-02", "2025-06-14", "2026-11-03"]}
+      claim_month:    {description: "Year and month of claim_date as an integer YYYYMM, e.g. 202407.", samples: [202401, 202506, 202611]}
+      report_date:    {description: Date the claim was reported (on or after claim_date)., samples: ["2024-01-02", "2024-01-06", "2024-01-20"]}
+      cause:          {description: "Cause of loss: collision, glass, theft, hail, liability, water, wind, fire or death.", samples: [collision, theft, water]}
+      status:         {description: "Claim status: paid, denied, closed_no_pay, open or reopened.", samples: [paid, denied, open]}
+      claimed_amount: {description: Amount claimed in US dollars., samples: [3784.37, 5185.86, 2767.13]}
+      paid_amount:    {description: Indemnity paid in US dollars; 0 unless status is paid., samples: [3382.28, 4150.99, 0.0]}
+      adjuster_id:    {description: Id of the claims adjuster (1-400)., samples: [284, 20, 117]}
+      is_duplicate:   {description: True for duplicate data-entry copies of another claim., samples: [false, true]}
+
+  payments:
+    description: One row per payment on a claim (indemnity installments and expenses), including reversals.
+    columns:
+      payment_id:   {description: Unique payment id., samples: [3948, 6760, 11016]}
+      claim_id:     {description: Claim paid; joins to claims.claim_id., samples: [2146, 7820, 49859]}
+      payment_date: {description: Date the payment was issued., samples: ["2024-01-23", "2024-01-27", "2024-01-31"]}
+      amount:       {description: Payment amount in US dollars (always positive)., samples: [38006.42, 218.02, 4615.46]}
+      payment_type: {description: "indemnity (money to the member) or expense (claim handling cost).", samples: [indemnity, expense]}
+      is_reversed:  {description: True if this payment was reversed (voided)., samples: [false, true]}
+
+  service_calls:
+    description: One row per customer service contact.
+    columns:
+      call_id:      {description: Unique call id., samples: [3948, 6760, 11016]}
+      member_id:    {description: Member who contacted us; joins to members.member_id., samples: [70395, 117674, 278267]}
+      call_ts:      {description: Date and time of the contact (timestamp)., samples: ["2024-01-05 11:15:32", "2024-01-08 11:37:44"]}
+      channel:      {description: "Contact channel: phone, chat or email.", samples: [phone, chat, email]}
+      reason:       {description: "Reason: claim_status, billing, policy_change, other, new_quote or complaint.", samples: [claim_status, billing, complaint]}
+      duration_sec: {description: Length of the contact in seconds., samples: [153, 110, 315]}
+      resolved:     {description: True if the issue was resolved during the contact., samples: [true, false]}
+      csat:         {description: Satisfaction score 1 (worst) to 5 (best); NULL if the member gave none., samples: [5, 4, null]}
+
+definitions:
+  payout_paid_only:
+    rule: >-
+      "Payout", "paid", "paid out" and "amount paid" on claims mean claims with status = 'paid'.
+      Average payout is averaged over paid claims only, not all claims.
+    sql: "c.status = 'paid'  -- then use c.paid_amount"
+  exclude_test_accounts:
+    rule: >-
+      Exclude internal test accounts from every figure about members, policies, claims,
+      payments and service calls. Join to members and filter on is_test_account.
+    sql: "JOIN members m ON m.member_id = c.member_id ... AND NOT m.is_test_account"
+  exclude_duplicates:
+    rule: >-
+      Rows with claims.is_duplicate = TRUE are data-entry copies of a real claim. Exclude them
+      from every claim count, sum and average. Duplicates never have payments.
+    sql: "AND NOT c.is_duplicate"
+  reversed_payments:
+    rule: >-
+      A reversed payment (is_reversed = TRUE) was voided and re-issued later as a new,
+      non-reversed row. Money actually paid = non-reversed payments only.
+    sql: "AND NOT p.is_reversed"
+  expense_vs_indemnity:
+    rule: >-
+      Payments are indemnity (money to the member) or expense (claim handling cost).
+      Payout and "paid to members" mean indemnity only. Expenses are not part of
+      claims.paid_amount. Net indemnity paid on a claim equals its paid_amount.
+    sql: "AND p.payment_type = 'indemnity'"
+  member_vs_risk_state:
+    rule: >-
+      "Texas members", "members in Texas" or "members living in Texas" mean members.state.
+      policies.state and claims.state are the risk state (where the insured car or property
+      is) and differ from the member's home state for about 5% of policies. Use the risk state
+      only when the question is about where the property, policy or risk is.
+    sql: "members: m.state = 'TX'; risk: c.state = 'TX' or p.state = 'TX'"
+  open_vs_reopened:
+    rule: >-
+      "Open" or "outstanding" claims are claims not yet closed: status 'open' or 'reopened'.
+    sql: "c.status IN ('open', 'reopened')"
+  active_policy:
+    rule: >-
+      Active policies have status = 'active' (their end_date is NULL). Expired, cancelled and
+      lapsed policies are not active.
+    sql: "p.status = 'active'"
+  csat_optional:
+    rule: >-
+      csat is NULL when the member gave no rating (about 60% of contacts). Averages of csat
+      cover rated contacts only. csat alone does not define an "unhappy" member.
+    sql: "AVG(s.csat)  -- NULLs are ignored"
+  data_range:
+    rule: >-
+      Claims, payments and service calls cover 2024-01-01 to 2026-11-30 only. Questions about
+      later dates cannot be answered; say so instead of returning 0.
+    sql: ""
+  dates_and_quarters:
+    rule: >-
+      Claim dates means claim_date unless the question says reported or paid. Q1 = Jan-Mar,
+      Q2 = Apr-Jun, Q3 = Jul-Sep, Q4 = Oct-Dec. "Now" or "currently" means as of 2026-11-30.
+    sql: "c.claim_month BETWEEN 202607 AND 202609  -- Q3 2026"
+  claim_month_filter:
+    rule: >-
+      Filter claims on claim_month (YYYYMM integer) for date ranges of whole months. The claims
+      table is partitioned on it, so this scans far less data than filtering on claim_date.
+    sql: "c.claim_month BETWEEN 202501 AND 202512"
+
+examples:
+  - question: How many wind claims on home policies did members living in Florida file in 2025?
+    sql: |
+      SELECT COUNT(*) AS n
+      FROM claims c
+      JOIN members m ON m.member_id = c.member_id
+      WHERE c.claim_month BETWEEN 202501 AND 202512
+        AND c.product = 'home'
+        AND c.cause = 'wind'
+        AND m.state = 'FL'
+        AND NOT c.is_duplicate
+        AND NOT m.is_test_account
+  - question: What was the total net indemnity paid on renters claims in Q1 2026, by payment date?
+    sql: |
+      SELECT ROUND(SUM(p.amount), 2) AS total
+      FROM payments p
+      JOIN claims c ON c.claim_id = p.claim_id
+      JOIN members m ON m.member_id = c.member_id
+      WHERE p.payment_date BETWEEN DATE '2026-01-01' AND DATE '2026-03-31'
+        AND c.product = 'renters'
+        AND p.payment_type = 'indemnity'
+        AND NOT p.is_reversed
+        AND NOT m.is_test_account
+  - question: What was the average payout per paid life claim filed in 2024?
+    sql: |
+      SELECT ROUND(AVG(c.paid_amount), 2) AS avg_payout
+      FROM claims c
+      JOIN members m ON m.member_id = c.member_id
+      WHERE c.claim_month BETWEEN 202401 AND 202412
+        AND c.product = 'life'
+        AND c.status = 'paid'
+        AND NOT c.is_duplicate
+        AND NOT m.is_test_account

@@ -1,0 +1,21 @@
+id,answer_type,gold_answer,naive_answer,trap_changes_answer,naive_rel_diff,bq_dry_run_bytes,bq_bytes_billed,bq_ran,bq_answer,duckdb_bq_agree
+Q001,count,145647,147879,yes,1.5325%,5213943,20971520,cached,145647,yes
+Q002,count,106315,106845,yes,0.4985%,3134664,10485760,cached,106315,yes
+Q003,list,"[""claim_status"", ""billing"", ""policy_change""]","[""claim_status"", ""billing"", ""policy_change""]",no,,30218858,30408704,cached,"[""claim_status"", ""billing"", ""policy_change""]",yes
+Q004,average,1556.73,1556.83,no,0.0064%,18201178,20971520,cached,1556.73,yes
+Q005,count,400,400,no,0.0000%,51642725,52428800,cached,400,yes
+Q006,sum,1860805566.6,1890706988.76,yes,1.6069%,17563451,20971520,cached,1860805566.6,yes
+Q007,count,764717,461002,yes,39.7160%,92846188,93323264,cached,764717,yes
+Q008,sum,103032205.64,100413536.67,yes,2.5416%,26492095,27262976,cached,103032205.64,yes
+Q009,average,10717.96,6865.23,yes,35.9465%,78395972,78643200,cached,10717.96,yes
+Q010,count,8135,8543,yes,5.0154%,16201178,20971520,cached,8135,yes
+Q011,count,17401,17059,yes,1.9654%,51749494,52428800,cached,17401,yes
+Q012,sum,122885817.62,125961176.83,yes,2.5026%,286342778,,no (dry run over limit),,
+Q013,average,3.49,1.4,yes,59.8854%,33415994,33554432,cached,3.49,yes
+Q014,count,176553,177440,yes,0.5024%,35981053,36700160,cached,176553,yes
+Q015,sum,24243315.71,24674178.43,yes,1.7772%,287542778,,no (dry run over limit),,
+Q016,count,8215,8250,yes,0.4260%,79161583,79691776,cached,8215,yes
+Q017,average,42714.84,40795.91,yes,4.4924%,67411166,68157440,cached,42714.84,yes
+Q018,list,"[""55"", ""208"", ""234""]","[""55"", ""242"", ""279""]",yes,,331542778,,no (dry run over limit),,
+Q019,cannot_answer,(cannot answer),,,,,,,,
+Q020,cannot_answer,(cannot answer),0,yes,,,,,,

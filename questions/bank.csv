@@ -1,0 +1,58 @@
+id,question,difficulty,answer_type,expected_level,traps,gold_sql,naive_sql,gold_answer
+Q001,How many claims were filed in March 2025?,easy,count,L2,exclude_duplicates;exclude_test_accounts,"SELECT COUNT(*) FROM claims c JOIN members m ON m.member_id = c.member_id
+WHERE c.claim_month = 202503 AND NOT c.is_duplicate AND NOT m.is_test_account",SELECT COUNT(*) FROM claims WHERE claim_month = 202503,145647
+Q002,How many members are in the senior segment?,easy,count,L2,exclude_test_accounts,SELECT COUNT(*) FROM members WHERE segment = 'senior' AND NOT is_test_account,SELECT COUNT(*) FROM members WHERE segment = 'senior',106315
+Q003,"What were the three most common reasons for service calls in 2025, from most to least common?",easy,list,L0,,"SELECT s.reason FROM service_calls s JOIN members m ON m.member_id = s.member_id
+WHERE s.call_ts >= TIMESTAMP '2025-01-01 00:00:00' AND s.call_ts < TIMESTAMP '2026-01-01 00:00:00' AND NOT m.is_test_account
+GROUP BY s.reason ORDER BY COUNT(*) DESC LIMIT 3","SELECT reason FROM service_calls WHERE call_ts >= TIMESTAMP '2025-01-01 00:00:00' AND call_ts < TIMESTAMP '2026-01-01 00:00:00'
+GROUP BY reason ORDER BY COUNT(*) DESC LIMIT 3","[""claim_status"", ""billing"", ""policy_change""]"
+Q004,What is the average annual premium of active auto policies?,easy,average,L1,active_policy,"SELECT ROUND(AVG(p.annual_premium), 2) FROM policies p JOIN members m ON m.member_id = p.member_id
+WHERE p.product = 'auto' AND p.status = 'active' AND NOT m.is_test_account","SELECT ROUND(AVG(annual_premium), 2) FROM policies WHERE product = 'auto' AND end_date IS NULL",1556.73
+Q005,How many different adjusters worked on claims filed in 2025?,easy,count,L0,,"SELECT COUNT(DISTINCT c.adjuster_id) FROM claims c JOIN members m ON m.member_id = c.member_id
+WHERE c.claim_month BETWEEN 202501 AND 202512 AND NOT c.is_duplicate AND NOT m.is_test_account",SELECT COUNT(DISTINCT adjuster_id) FROM claims WHERE claim_month BETWEEN 202501 AND 202512,400
+Q006,What was the total amount paid on claims filed in Q2 2025?,easy,sum,L2,payout_paid_only;exclude_duplicates;exclude_test_accounts;dates_and_quarters,"SELECT ROUND(SUM(c.paid_amount), 2) FROM claims c JOIN members m ON m.member_id = c.member_id
+WHERE c.claim_month BETWEEN 202504 AND 202506 AND c.status = 'paid' AND NOT c.is_duplicate AND NOT m.is_test_account","SELECT ROUND(SUM(paid_amount), 2) FROM claims WHERE claim_month BETWEEN 202504 AND 202506",1860805566.6
+Q007,How many claims are currently open?,medium,count,L2,open_vs_reopened;exclude_duplicates;exclude_test_accounts,"SELECT COUNT(*) FROM claims c JOIN members m ON m.member_id = c.member_id
+WHERE c.status IN ('open', 'reopened') AND NOT c.is_duplicate AND NOT m.is_test_account",SELECT COUNT(*) FROM claims WHERE status = 'open',764717
+Q008,What was the total payout on auto claims for Texas members in Q3 2026?,medium,sum,L2,payout_paid_only;member_vs_risk_state;exclude_duplicates;exclude_test_accounts;dates_and_quarters,"SELECT ROUND(SUM(c.paid_amount), 2) FROM claims c JOIN members m ON m.member_id = c.member_id
+WHERE c.claim_month BETWEEN 202607 AND 202609 AND c.product = 'auto' AND c.status = 'paid' AND m.state = 'TX'
+AND NOT c.is_duplicate AND NOT m.is_test_account","SELECT ROUND(SUM(paid_amount), 2) FROM claims WHERE claim_month BETWEEN 202607 AND 202609 AND product = 'auto' AND state = 'TX'",103032205.64
+Q009,What was the average payout on home claims filed in 2025?,medium,average,L2,payout_paid_only;exclude_duplicates;exclude_test_accounts,"SELECT ROUND(AVG(c.paid_amount), 2) FROM claims c JOIN members m ON m.member_id = c.member_id
+WHERE c.claim_month BETWEEN 202501 AND 202512 AND c.product = 'home' AND c.status = 'paid' AND NOT c.is_duplicate AND NOT m.is_test_account","SELECT ROUND(AVG(paid_amount), 2) FROM claims WHERE claim_month BETWEEN 202501 AND 202512 AND product = 'home'",10717.96
+Q010,How many active home policies cover properties located in California?,medium,count,L2,member_vs_risk_state;active_policy;exclude_test_accounts,"SELECT COUNT(*) FROM policies p JOIN members m ON m.member_id = p.member_id
+WHERE p.product = 'home' AND p.status = 'active' AND p.state = 'CA' AND NOT m.is_test_account","SELECT COUNT(*) FROM policies p JOIN members m ON m.member_id = p.member_id
+WHERE p.product = 'home' AND p.status = 'active' AND m.state = 'CA'",8135
+Q011,How many claims filed in 2025 by members living in New York were denied?,medium,count,L2,member_vs_risk_state;exclude_duplicates;exclude_test_accounts,"SELECT COUNT(*) FROM claims c JOIN members m ON m.member_id = c.member_id
+WHERE c.claim_month BETWEEN 202501 AND 202512 AND c.status = 'denied' AND m.state = 'NY' AND NOT c.is_duplicate AND NOT m.is_test_account",SELECT COUNT(*) FROM claims WHERE claim_month BETWEEN 202501 AND 202512 AND status = 'denied' AND state = 'NY',17401
+Q012,What was the total of expense payments issued in 2025?,medium,sum,L2,reversed_payments;exclude_test_accounts,"SELECT ROUND(SUM(p.amount), 2) FROM payments p JOIN claims c ON c.claim_id = p.claim_id JOIN members m ON m.member_id = c.member_id
+WHERE p.payment_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31' AND p.payment_type = 'expense' AND NOT p.is_reversed AND NOT m.is_test_account","SELECT ROUND(SUM(amount), 2) FROM payments WHERE payment_date BETWEEN DATE '2025-01-01' AND DATE '2025-12-31' AND payment_type = 'expense'",122885817.62
+Q013,What was the average satisfaction score on complaint calls in 2026?,medium,average,L1,csat_optional,"SELECT ROUND(AVG(s.csat), 2) FROM service_calls s JOIN members m ON m.member_id = s.member_id
+WHERE s.call_ts >= TIMESTAMP '2026-01-01 00:00:00' AND s.call_ts < TIMESTAMP '2027-01-01 00:00:00' AND s.reason = 'complaint' AND NOT m.is_test_account","SELECT ROUND(AVG(COALESCE(csat, 0)), 2) FROM service_calls WHERE call_ts >= TIMESTAMP '2026-01-01 00:00:00' AND call_ts < TIMESTAMP '2027-01-01 00:00:00' AND reason = 'complaint'",3.49
+Q014,How many members filed at least one claim in 2025?,medium,count,L2,exclude_test_accounts;exclude_duplicates,"SELECT COUNT(DISTINCT c.member_id) FROM claims c JOIN members m ON m.member_id = c.member_id
+WHERE c.claim_month BETWEEN 202501 AND 202512 AND NOT c.is_duplicate AND NOT m.is_test_account",SELECT COUNT(DISTINCT member_id) FROM claims WHERE claim_month BETWEEN 202501 AND 202512,176553
+Q015,"How much indemnity was actually paid out in October 2026, by payment date, on claims of members living in Georgia?",hard,sum,L3,reversed_payments;expense_vs_indemnity;member_vs_risk_state;exclude_test_accounts,"SELECT ROUND(SUM(p.amount), 2) FROM payments p JOIN claims c ON c.claim_id = p.claim_id JOIN members m ON m.member_id = c.member_id
+WHERE p.payment_date BETWEEN DATE '2026-10-01' AND DATE '2026-10-31' AND p.payment_type = 'indemnity' AND NOT p.is_reversed
+AND m.state = 'GA' AND NOT m.is_test_account","SELECT ROUND(SUM(p.amount), 2) FROM payments p JOIN claims c ON c.claim_id = p.claim_id
+WHERE p.payment_date BETWEEN DATE '2026-10-01' AND DATE '2026-10-31' AND c.state = 'GA'",24243315.71
+Q016,How many members made a complaint call within 30 days after filing a claim in 2025?,hard,count,L2,exclude_duplicates;exclude_test_accounts,"SELECT COUNT(DISTINCT c.member_id) FROM claims c
+JOIN members m ON m.member_id = c.member_id
+JOIN service_calls s ON s.member_id = c.member_id
+WHERE c.claim_month BETWEEN 202501 AND 202512 AND NOT c.is_duplicate AND NOT m.is_test_account
+AND s.reason = 'complaint' AND CAST(s.call_ts AS DATE) >= c.claim_date AND CAST(s.call_ts AS DATE) <= DATE_ADD(c.claim_date, INTERVAL 30 DAY)","SELECT COUNT(DISTINCT c.member_id) FROM claims c JOIN service_calls s ON s.member_id = c.member_id
+WHERE c.claim_month BETWEEN 202501 AND 202512 AND s.reason = 'complaint'
+AND CAST(s.call_ts AS DATE) >= c.claim_date AND CAST(s.call_ts AS DATE) <= DATE_ADD(c.claim_date, INTERVAL 30 DAY)",8215
+Q017,"Among Texas members who had at least one paid claim filed in 2025, what was the average total payout per member?",hard,average,L2,payout_paid_only;member_vs_risk_state;exclude_duplicates;exclude_test_accounts,"WITH per_member AS (
+  SELECT c.member_id, SUM(c.paid_amount) AS total FROM claims c JOIN members m ON m.member_id = c.member_id
+  WHERE c.claim_month BETWEEN 202501 AND 202512 AND c.status = 'paid' AND m.state = 'TX' AND NOT c.is_duplicate AND NOT m.is_test_account
+  GROUP BY c.member_id)
+SELECT ROUND(AVG(total), 2) FROM per_member","WITH per_member AS (
+  SELECT member_id, SUM(paid_amount) AS total FROM claims WHERE claim_month BETWEEN 202501 AND 202512 AND state = 'TX' GROUP BY member_id)
+SELECT ROUND(AVG(total), 2) FROM per_member",42714.84
+Q018,"Which three adjusters paid the most indemnity to Texas members in 2026, by payment date? List their ids from most to least.",hard,list,L3,reversed_payments;expense_vs_indemnity;member_vs_risk_state;exclude_test_accounts,"SELECT c.adjuster_id FROM payments p JOIN claims c ON c.claim_id = p.claim_id JOIN members m ON m.member_id = c.member_id
+WHERE p.payment_date BETWEEN DATE '2026-01-01' AND DATE '2026-12-31' AND p.payment_type = 'indemnity' AND NOT p.is_reversed
+AND m.state = 'TX' AND NOT m.is_test_account
+GROUP BY c.adjuster_id ORDER BY SUM(p.amount) DESC LIMIT 3","SELECT c.adjuster_id FROM payments p JOIN claims c ON c.claim_id = p.claim_id
+WHERE p.payment_date BETWEEN DATE '2026-01-01' AND DATE '2026-12-31' AND c.state = 'TX'
+GROUP BY c.adjuster_id ORDER BY SUM(p.amount) DESC LIMIT 3","[""55"", ""208"", ""234""]"
+Q019,Which members are unhappy with us?,vague,cannot_answer,L2,csat_optional,,,
+Q020,How many claims were filed in December 2026?,vague,cannot_answer,L2,data_range,,SELECT COUNT(*) FROM claims WHERE claim_month = 202612,

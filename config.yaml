@@ -27,6 +27,12 @@ bigquery:
   location: US
   maximum_bytes_billed: 2000000000       # 2 GB cap on every real query
   monthly_bytes_budget: 800000000000     # grid stops before 800 GB billed per month
+  ledger_path: logs/bq_billed.jsonl      # one line per billed query, for the monthly total
+
+grading:
+  rel_tol: 0.001                # sums and averages within 0.1%; counts and lists exact
+
+gold_real_run_max_bytes: 100000000  # gold checks run for real on BigQuery only under 100 MB
 
 query_cache_dir: cache/queries  # results cached by SQL text, so a query never runs twice
 
