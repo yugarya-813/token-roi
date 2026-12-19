@@ -12,6 +12,23 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "config.yaml"
 
 
+def load_env(path: str | os.PathLike | None = None) -> None:
+    """Copy KEY=VALUE lines from .env into os.environ (existing env vars win).
+    Never prints or returns values."""
+    p = Path(path) if path else ROOT / ".env"
+    if not p.exists():
+        return
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, val = line.partition("=")
+        key = key.strip().removeprefix("export ").strip()
+        val = val.strip().strip('"').strip("'")
+        if key and val:
+            os.environ.setdefault(key, val)
+
+
 @lru_cache(maxsize=1)
 def load_config(path: str | os.PathLike | None = None) -> dict[str, Any]:
     with open(path or CONFIG_PATH, encoding="utf-8") as f:
