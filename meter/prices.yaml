@@ -1,0 +1,35 @@
+# Public PAID prices, used only to ESTIMATE dollar cost (we run on free tiers; nothing is billed).
+# est_cost_usd = input_tokens * input + (output_tokens + thinking_tokens) * output, per 1M tokens,
+#              + bytes_billed / 1 TiB * bigquery.on_demand_per_tib
+# confirmed: true  = number read on the source page on checked_on
+# confirmed: false = needs a human check (reason in note)
+
+gemini:
+  gemini-3.5-flash-lite:
+    input_per_1m: 0.30          # "$0.30 (text / image / video / audio)", Standard table
+    output_per_1m: 2.50         # "Output price (including thinking tokens)"
+    thinking_billed_as: output
+    source_url: https://ai.google.dev/gemini-api/docs/pricing   # redirects to aistudio.google.com/docs/pricing
+    checked_on: "2026-12-18"
+    confirmed: true
+  gemini-3.8-flash:
+    input_per_1m: 0.75          # "$0.75 through December 31, 2026."
+    output_per_1m: 3.75         # "$3.75 through December 31, 2026." (including thinking tokens)
+    thinking_billed_as: output
+    price_changes:              # page lists a price increase from 2027-01-01
+      - effective: "2027-01-01"
+        input_per_1m: 1.50
+        output_per_1m: 7.50
+    source_url: https://ai.google.dev/gemini-api/docs/pricing
+    checked_on: "2026-12-18"
+    confirmed: true
+
+bigquery:
+  on_demand_per_tib: 6.25       # "$6.25 / 1 tebibyte" under "On-demand compute pricing"
+  free_tib_per_month: 1         # "The first 1 TiB per month is free."
+  source_url: https://cloud.google.com/bigquery/pricing
+  checked_on: "2026-12-18"
+  confirmed: false
+  note: >-
+    Price and free tier read on the page, but the extracted table did not name a region.
+    Assumed to apply to the US multi-region (our dataset location). Please confirm.
