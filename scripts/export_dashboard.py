@@ -102,6 +102,7 @@ def export(db: Path, out: Path, lock: Path, *, bank=None, cfg=None, log=print) -
     model = cfg["models"][cfg["grid"]["model"]]
     with duckdb.connect(str(db), read_only=True) as con:
         df = _latest(con, model)
+    df = df[df["question_id"].isin({q["id"] for q in bank})]  # other question sets (e.g. unseen.csv) stay out
     summary = build_summary(df, bank, cfg)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(summary, indent=2), encoding="utf-8")

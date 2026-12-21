@@ -28,6 +28,7 @@ SCALE = 100_000  # questions per month for the "at scale" section
 Z95 = 1.959964
 DIFFICULTIES = ["easy", "medium", "hard", "vague"]
 DIFF_LABEL = {"vague": "vague (cannot_answer)"}
+PRE_START, PRE_END = "<!-- preflight:start -->", "<!-- preflight:end -->"
 FIGURES = ["cost_vs_accuracy.png", "accuracy_by_difficulty.png", "tokens_split.png"]
 
 
@@ -634,6 +635,7 @@ def analyze(db: Path, out_md: Path, fig_dir: Path, lock: Path, *, local_db: Path
     model = cfg["models"][cfg["grid"]["model"]]
     with duckdb.connect(str(db), read_only=True) as con:
         df = load_runs(con, model, ctx.PROMPT_VERSION)
+    df = df[df["question_id"].isin({q["id"] for q in bank})]  # other question sets (e.g. unseen.csv) stay out
     if df.empty:
         log(f"no runs for {model} in {db}")
         return False
@@ -647,7 +649,11 @@ def analyze(db: Path, out_md: Path, fig_dir: Path, lock: Path, *, local_db: Path
     charts(R["rows"], R["front"], R["diff"], fig_dir)
     out_md.parent.mkdir(parents=True, exist_ok=True)
     rel = fig_dir.relative_to(out_md.parent) if fig_dir.is_relative_to(out_md.parent) else fig_dir
-    out_md.write_text(render_md(R, rel.as_posix()), encoding="utf-8")
+    text = render_md(R, rel.as_posix())
+    old = out_md.read_text(encoding="utf-8") if out_md.exists() else ""
+    if PRE_START in old and PRE_END in old:  # keep the pre-flight section written by scripts/eval_preflight.py
+        text = text.rstrip("\n") + "\n\n" + PRE_START + old.split(PRE_START, 1)[1].split(PRE_END, 1)[0] + PRE_END + "\n"
+    out_md.write_text(text, encoding="utf-8")
     log(f"wrote {out_md} and {len(FIGURES)} charts in {fig_dir}: {R['n_runs']} runs, best value {R['best']['name']}")
     return True
 
