@@ -1,0 +1,178 @@
+# Results: what the extra tokens buy
+
+Generated 2026-12-21 by `scripts/analyze.py` from `logs/runs.duckdb` (800 runs, 100 questions x 8 setups, model `gemini-3.5-flash-lite`, runs logged 2026-12-19 to 2026-12-21). Every number below is computed from that log. **Dollar figures are estimates**: tokens x the public paid price ($0.30 input / $2.50 output per 1M tokens, checked 2026-12-18). The runs used free tiers; nothing was billed.
+
+## Summary
+
+- **Best value: L2 reasoning off.** It got 97% right (95% range 92-99%) for est. $0.13 per 100 questions. The cheapest setup, L0 reasoning off, got 19% right.
+- **Context matters most at L1 to L2:** 61 questions went from wrong to right and 0 the other way (a real difference, McNemar p = 8.7e-19).
+- **Reasoning costs 3.8x to 17.1x more per question.** It made a real difference only at L0, L1; at the other levels the change is within noise.
+- **Not worth it at these prices:** L0 reasoning on, L1 reasoning on, L3 reasoning off, L3 reasoning on. Each is beaten by a setup that is cheaper and at least as accurate.
+- **At 100,000 questions a month:** always L3 reasoning on would cost about est. $527.55 for ~94,000 right answers; L2 reasoning off about est. $129.38 for ~97,000.
+
+## All 8 setups
+
+One row per setup, 100 questions each. Range = 95% Wilson interval. Tokens are averages per question. Scan = BigQuery dry-run estimate of data the SQL would read (n = queries with an estimate; declined or failed queries have none).
+
+| Setup | Right | 95% range | Input tok | Output tok | Thinking tok | Est. $ / 100 q | Scan MB (n) | LLM calls | Latency s |
+|---|---|---|---|---|---|---|---|---|---|
+| L0 reasoning off | 19/100 (19%) | 13-28% | 610 | 73 | 0 | est. $0.04 | 88.4 (83) | 1.91 | 1.7 |
+| L0 reasoning on | 28/100 (28%) | 20-37% | 635 | 98 | 2,318 | est. $0.62 | 94.4 (88) | 1.93 | 8.0 |
+| L1 reasoning off | 36/100 (36%) | 27-46% | 2,413 | 92 | 0 | est. $0.10 | 88.5 (84) | 1.94 | 3.1 |
+| L1 reasoning on | 81/100 (81%) | 72-87% | 2,386 | 125 | 2,669 | est. $0.77 | 107.5 (88) | 1.91 | 10.1 |
+| L2 reasoning off | 97/100 (97%) | 92-99% | 3,387 | 111 | 0 | est. $0.13 | 61.5 (76) | 1.92 | 2.2 |
+| L2 reasoning on | 98/100 (98%) | 93-99% | 3,321 | 110 | 1,639 | est. $0.54 | 53.7 (88) | 1.90 | 6.1 |
+| L3 reasoning off | 96/100 (96%) | 90-98% | 3,730 | 109 | 0 | est. $0.14 | 58.2 (77) | 1.90 | 2.1 |
+| L3 reasoning on | 94/100 (94%) | 88-97% | 3,727 | 107 | 1,556 | est. $0.53 | 50.2 (88) | 1.90 | 6.7 |
+
+## Cost vs accuracy
+
+![Cost vs accuracy](figures/cost_vs_accuracy.png)
+
+The frontier joins setups that no other setup beats on both cost and accuracy: L0 reasoning off (19%, est. $0.04), L1 reasoning off (36%, est. $0.10), L2 reasoning off (97%, est. $0.13), L2 reasoning on (98%, est. $0.54).
+
+**Not worth it** (another setup is cheaper and at least as accurate):
+
+- L0 reasoning on: 28% for est. $0.62. Beaten by L1 reasoning off: 36% for est. $0.10.
+- L1 reasoning on: 81% for est. $0.77. Beaten by L2 reasoning off: 97% for est. $0.13.
+- L3 reasoning off: 96% for est. $0.14. Beaten by L2 reasoning off: 97% for est. $0.13.
+- L3 reasoning on: 94% for est. $0.53. Beaten by L2 reasoning off: 97% for est. $0.13.
+
+Ranges overlap for some of these, so "beaten" can mean "costs more for the same accuracy".
+
+![Where the tokens go](figures/tokens_split.png)
+
+## Paired comparisons
+
+Every question ran at every setup, so each pair is compared question by question. "Wrong to right" = B fixed a question A missed; "right to wrong" = B broke one A got. McNemar's exact test asks whether that split could be chance: p < 0.05 counts as real.
+
+| A | B | A right | B right | Wrong to right | Right to wrong | McNemar p | Real or noise |
+|---|---|---|---|---|---|---|---|
+| L0 reasoning off | L1 reasoning off | 19% | 36% | 17 | 0 | 1.5e-05 | real |
+| L1 reasoning off | L2 reasoning off | 36% | 97% | 61 | 0 | 8.7e-19 | real |
+| L2 reasoning off | L3 reasoning off | 97% | 96% | 0 | 1 | 1 | could be noise |
+| L0 reasoning off | L0 reasoning on | 19% | 28% | 9 | 0 | 0.0039 | real |
+| L1 reasoning off | L1 reasoning on | 36% | 81% | 45 | 0 | 5.7e-14 | real |
+| L2 reasoning off | L2 reasoning on | 97% | 98% | 1 | 0 | 1 | could be noise |
+| L3 reasoning off | L3 reasoning on | 96% | 94% | 0 | 2 | 0.5 | could be noise |
+
+## Worth-it verdicts
+
+From `roi/verdict.py` at $1.00 per right answer. Break-even = the value of a right answer at which B pays for itself (its est. cost per extra right answer); the verdict turns green once a right answer is worth more than break-even / 0.8.
+
+| A to B | Verdict | Extra tokens | Tokens per extra right | Break-even value |
+|---|---|---|---|---|
+| L0 reasoning off to L1 reasoning off | Worth it | 1,822 | 10,716 | est. $0.0035 |
+| L1 reasoning off to L2 reasoning off | Worth it | 993 | 1,629 | est. $0.00056 |
+| L2 reasoning off to L3 reasoning off | Not worth it | 342 | - | none: no accuracy gain |
+| L0 reasoning off to L0 reasoning on | Worth it | 2,369 | 26,317 | est. $0.07 |
+| L1 reasoning off to L1 reasoning on | Worth it | 2,675 | 5,944 | est. $0.01 |
+| L2 reasoning off to L2 reasoning on | Worth it | 1,573 | 157,267 | est. $0.41 |
+| L3 reasoning off to L3 reasoning on | Not worth it | 1,550 | - | none: no accuracy gain |
+
+- **L0 reasoning off to L1 reasoning off** (green): Out of 100 questions like this, L0 reasoning off gets 19 right for $0.04 and L1 reasoning off gets 36 right for $0.10. The extra $0.06 buys 17 more right answers ($0.0035 each). Worth it.
+- **L1 reasoning off to L2 reasoning off** (green): Out of 100 questions like this, L1 reasoning off gets 36 right for $0.10 and L2 reasoning off gets 97 right for $0.13. The extra $0.03 buys 61 more right answers ($0.00056 each). Worth it.
+- **L2 reasoning off to L3 reasoning off** (red): Out of 100 questions like this, L2 reasoning off gets 97 right for $0.13 and L3 reasoning off gets 96 right for $0.14. More tokens didn't help. Not worth it.
+- **L0 reasoning off to L0 reasoning on** (green): Out of 100 questions like this, L0 reasoning off gets 19 right for $0.04 and L0 reasoning on gets 28 right for $0.62. The extra $0.59 buys 9 more right answers ($0.07 each). Worth it.
+- **L1 reasoning off to L1 reasoning on** (green): Out of 100 questions like this, L1 reasoning off gets 36 right for $0.10 and L1 reasoning on gets 81 right for $0.77. The extra $0.67 buys 45 more right answers ($0.01 each). Worth it.
+- **L2 reasoning off to L2 reasoning on** (green): Out of 100 questions like this, L2 reasoning off gets 97 right for $0.13 and L2 reasoning on gets 98 right for $0.54. The extra $0.41 buys 1 more right answer ($0.41 each). Worth it.
+- **L3 reasoning off to L3 reasoning on** (red): Out of 100 questions like this, L3 reasoning off gets 96 right for $0.14 and L3 reasoning on gets 94 right for $0.53. More tokens didn't help. Not worth it.
+
+The verdict uses the measured averages; it does not know whether the gain is real or noise. Read it together with the McNemar column above.
+
+## By difficulty
+
+![Accuracy by difficulty](figures/accuracy_by_difficulty.png)
+
+| Setup | easy (n) | medium (n) | hard (n) | vague (cannot_answer) (n) |
+|---|---|---|---|---|
+| L0 reasoning off | 23% (30) | 12% (40) | 0% (20) | 70% (10) |
+| L0 reasoning on | 30% (30) | 18% (40) | 20% (20) | 80% (10) |
+| L1 reasoning off | 30% (30) | 30% (40) | 30% (20) | 90% (10) |
+| L1 reasoning on | 87% (30) | 70% (40) | 85% (20) | 100% (10) |
+| L2 reasoning off | 97% (30) | 100% (40) | 90% (20) | 100% (10) |
+| L2 reasoning on | 97% (30) | 100% (40) | 95% (20) | 100% (10) |
+| L3 reasoning off | 97% (30) | 98% (40) | 90% (20) | 100% (10) |
+| L3 reasoning on | 93% (30) | 98% (40) | 85% (20) | 100% (10) |
+
+Vague questions cannot be answered from the data; "right" means the agent declined.
+
+## By trap
+
+Share right on questions that carry each trap, per context level (reasoning on and off pooled, so n = 2 x questions with the trap). A question can carry several traps.
+
+| Trap | L0 | L1 | L2 | L3 |
+|---|---|---|---|---|
+| exclude_test_accounts | 4% (142) | 46% (142) | 98% (142) | 96% (142) |
+| exclude_duplicates | 4% (74) | 39% (74) | 96% (74) | 95% (74) |
+| member_vs_risk_state | 16% (38) | 47% (38) | 95% (38) | 89% (38) |
+| payout_paid_only | 14% (28) | 50% (28) | 93% (28) | 93% (28) |
+| dates_and_quarters | 0% (22) | 32% (22) | 100% (22) | 100% (22) |
+| reversed_payments | 5% (22) | 36% (22) | 100% (22) | 95% (22) |
+| expense_vs_indemnity | 5% (20) | 40% (20) | 100% (20) | 95% (20) |
+| active_policy | 0% (14) | 64% (14) | 100% (14) | 100% (14) |
+| open_vs_reopened | 0% (6) | 17% (6) | 100% (6) | 100% (6) |
+| data_range | 0% (4) | 75% (4) | 100% (4) | 100% (4) |
+
+Most-missed traps per level (lowest share right):
+
+- L0: active_policy (0% right), data_range (0% right), dates_and_quarters (0% right)
+- L1: open_vs_reopened (17% right), dates_and_quarters (32% right), reversed_payments (36% right)
+- L2: payout_paid_only (93% right), member_vs_risk_state (95% right), exclude_duplicates (96% right)
+- L3: member_vs_risk_state (89% right), payout_paid_only (93% right), exclude_duplicates (95% right)
+
+## expected_level check
+
+For each question, the lowest context level that got it right, compared with the bank's `expected_level` (the level the question was written to need).
+
+- reasoning off: matched 70/100, right at a lower level 24, only at a higher level 3, never right 3.
+- either reasoning setting: matched 32/100, right at a lower level 67, only at a higher level 0, never right 1.
+
+Reasoning off: expected level (rows) by lowest level right (columns).
+
+| expected | L0 | L1 | L2 | L3 | never |
+|---|---|---|---|---|---|
+| L0 | 13 | 3 | 0 | 0 | 1 |
+| L1 | 5 | 1 | 0 | 0 | 0 |
+| L2 | 1 | 12 | 56 | 0 | 2 |
+| L3 | 0 | 1 | 5 | 0 | 0 |
+
+## The error runs
+
+10 runs ended with an error. The re-check column re-runs the logged SQL read-only (through `agent/sql_guard.py`) on the local DuckDB warehouse; it is a re-check, not a logged number.
+
+| Question | Setup | Logged error | Calls | SQL retries | Logged SQL | Re-check |
+|---|---|---|---|---|---|---|
+| Q008 | L0 reasoning off | model gave no answer (null) | 3 | 1 | `SELECT SUM(c.paid_amount) FROM claims c JOIN members m ON c.member_id = m.member_id WHERE c.product = 'Auto' A...` | returns NULL; filter `c.product = 'Auto'` alone matches 0 rows (the data has 'auto', not 'Auto') |
+| Q052 | L0 reasoning off | model gave no answer (null) | 2 | 0 | `SELECT avg(claimed_amount) FROM claims WHERE product = 'Home' AND extract(year FROM claim_date) = 2025 AND sta...` | returns NULL; filter `product = 'Home'` alone matches 0 rows (the data has 'home', not 'Home'); filter `status = 'Denied'` alone matches 0 rows (the data has 'denied', not 'Denied') |
+| Q054 | L0 reasoning off | model gave no answer (null) | 2 | 0 | `SELECT sum(p.amount) FROM payments p JOIN claims c ON p.claim_id = c.claim_id WHERE c.product = 'Auto' AND c.c...` | returns NULL; filter `c.product = 'Auto'` alone matches 0 rows (the data has 'auto', not 'Auto') |
+| Q057 | L0 reasoning off | model gave no answer (null) | 2 | 0 | `SELECT sum(annual_premium) FROM policies WHERE status = 'Active' AND state = 'TX'` | returns NULL; filter `status = 'Active'` alone matches 0 rows (the data has 'active', not 'Active') |
+| Q061 | L0 reasoning off | model gave no answer (null) | 2 | 0 | `SELECT sum(claimed_amount) FROM claims WHERE EXTRACT(YEAR FROM claim_date) = 2025 AND (paid_amount = 0 OR paid...` | returns NULL; filter `status IN ('Closed', 'Closed without payment')` alone matches 0 rows |
+| Q061 | L0 reasoning on | model gave no answer (null) | 2 | 0 | `SELECT sum(claimed_amount) FROM claims WHERE EXTRACT(YEAR FROM claim_date) = 2025 AND LOWER(status) = 'closed'...` | returns NULL; filter `LOWER(status) = 'closed'` alone matches 0 rows |
+| Q070 | L0 reasoning off | model gave no answer (null) | 2 | 0 | `SELECT sum(c.paid_amount) FROM claims c JOIN members m ON c.member_id = m.member_id WHERE lower(c.product) LIK...` | returns NULL; filter `LOWER(c.product) LIKE '%liability%'` alone matches 0 rows |
+| Q090 | L0 reasoning off | model gave no answer (null) | 2 | 0 | `SELECT sum(p.amount) FROM payments p JOIN claims c ON p.claim_id = c.claim_id JOIN members m ON p.member_id = ...` | returns NULL; filter `c.product = 'Auto'` alone matches 0 rows (the data has 'auto', not 'Auto') |
+| Q099 | L0 reasoning off | model gave no answer (null) | 2 | 0 | `SELECT sum(paid_amount) FROM claims WHERE extract(year from claim_date) = 2023` | returns NULL; filter `EXTRACT(YEAR FROM claim_date) = 2023` alone matches 0 rows |
+| Q099 | L0 reasoning on | model gave no answer (null) | 2 | 0 | `SELECT sum(paid_amount) FROM claims WHERE EXTRACT(YEAR FROM claim_date) = 2023` | returns NULL; filter `EXTRACT(YEAR FROM claim_date) = 2023` alone matches 0 rows |
+
+Pattern: in 10 of 10 runs at least one filter matches no rows on its own, so the query returns NULL and the model answers null. In 5 of them the filter uses a guessed value with the wrong case or spelling; the others filter on a value or date range the data does not have. All error runs are at L0. L0 shows only table and column names, no sample values or date ranges, so the model has to guess; L1 and up show sample values.
+
+## At scale
+
+100,000 questions a month, using the logged averages (est. $ per question x 100,000; right answers = share right x 100,000, range from the 95% Wilson interval). Best value = start at the cheapest frontier setup and move to a richer one when the verdict at $1.00 per right answer is green **and** McNemar says the gain is real (p < 0.05).
+
+| Policy | Setup | Est. $ / month | Right answers / month (range) |
+|---|---|---|---|
+| Always L3 reasoning on | L3 reasoning on | est. $527.55 | ~94,000 (87,523-97,221) |
+| Best value | L2 reasoning off | est. $129.38 | ~97,000 (91,548-98,975) |
+
+Gap: always L3 reasoning on costs 4.1x as much (est. $398.17 a month more) and gets ~3,000 fewer right answers. The accuracy ranges overlap, so that accuracy gap may be noise.
+
+The verdict alone (green at $1.00) would step up to L2 reasoning on (est. $537.00 a month), but its gain over L2 reasoning off is 1 question(s) fixed and 0 broken (McNemar p = 1), not a real difference.
+
+## Limits
+
+- **Fake data.** All members, policies and claims are generated; the traps are planted on purpose.
+- **One model.** Every run used `gemini-3.5-flash-lite`. Other models will land elsewhere on the chart.
+- **100 questions, one run each per setup.** Ranges are wide (about +/-10 points near the middle); repeat runs were not made, so run-to-run variation is not measured.
+- **Prices are estimates** from `meter/prices.yaml` (checked 2026-12-18). Nothing was billed. The BigQuery price is marked unconfirmed there. These runs read local DuckDB, so no scan cost enters the estimates.
+- **Accuracy is measured, not predicted.** The pre-flight estimator (Phases 6-7) will predict it; this page is the ground truth it trains on.
