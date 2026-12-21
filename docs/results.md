@@ -176,3 +176,52 @@ The verdict alone (green at $1.00) would step up to L2 reasoning on (est. $537.0
 - **100 questions, one run each per setup.** Ranges are wide (about +/-10 points near the middle); repeat runs were not made, so run-to-run variation is not measured.
 - **Prices are estimates** from `meter/prices.yaml` (checked 2026-12-18). Nothing was billed. The BigQuery price is marked unconfirmed there. These runs read local DuckDB, so no scan cost enters the estimates.
 - **Accuracy is measured, not predicted.** The pre-flight estimator (Phases 6-7) will predict it; this page is the ground truth it trains on.
+
+<!-- preflight:start -->
+## Pre-flight estimator (Phases 6-7)
+
+Predicts each setup's cost and chance of a right answer **before** running a question. Features are only what is known up front: the question text (length, dates and quarters, state names, words such as payout / members / open / top, how many tables it points to, words the schema does not know), the exact prompt tokens per level, and a cheap draft SQL with a free BigQuery dry run. Difficulty, traps, expected level and gold answers are never used. Code: `preflight/`; this section: `scripts/eval_preflight.py`.
+
+- **Prompt tokens:** exact. Each level's prompt is fixed text plus the question, so tokens = base(level) + countTokens(question) (minus a constant 1 token at the join, learned on 3 bank questions). A new question needs 1 countTokens request. Google's docs do not say whether countTokens counts against the free daily request limit, so we count it against ours. 
+- **Draft SQL:** kept. Rule fixed in advance: keep it only if Brier improves by at least 0.01 or token median error by at least 10%. Measured: Brier 0.112 -> 0.099 (+0.013 better), output+thinking token median error 63 -> 44 (+30% better). For a new question it costs 1 extra LLM call (about est. $0.00083) and a free dry run.
+- **Models:** baseline = per-setup averages. Model = one L2 logistic regression for chance right and ridge regressions on log tokens and on calls, tuned by inner cross-validation. Ranges: chance right = 10th-90th percentile of 100 question-bootstrap refits; tokens and est. $ = 80% range from out-of-fold errors per setup.
+
+### How good are the predictions? (bank, 100 questions, held-out folds)
+
+5-fold cross-validation grouped by question: each question's 8 setups are predicted by a model that never saw that question. Brier score = mean squared error of the chance-right prediction (0 is perfect; always guessing the overall share right, 69%, scores 0.215).
+
+| Predictor | Brier | Output+thinking tokens: median error (%) | Inside 80% range | Input tokens: median error (%) | Est. $ per 100 q: median error (%) | $ inside 80% range | Calls: median error |
+|---|---|---|---|---|---|---|---|
+| Baseline (per-setup averages) | 0.113 | 86 (34%) | 79% | 43 (2%) | est. $0.03 (18%) | 78% | 0.09 |
+| Model, no draft | 0.112 | 63 (26%) | 79% | 55 (2%) | est. $0.02 (12%) | 82% | 0.13 |
+| Model + draft SQL | 0.099 | 44 (22%) | 80% | 49 (2%) | est. $0.01 (10%) | 84% | 0.03 |
+
+![Calibration](figures/calibration.png)
+
+Calibration (held-out bank folds): predicted 5% -> right 5/98; predicted 15% -> right 2/34; predicted 25% -> right 6/33; predicted 35% -> right 14/34; predicted 45% -> right 15/36; predicted 55% -> right 20/32; predicted 65% -> right 31/40; predicted 76% -> right 48/58; predicted 86% -> right 83/91; predicted 96% -> right 325/344.
+
+### Router test (held-out folds)
+
+Per question, pick the cheapest setup (by predicted est. $) whose predicted chance right is at least 90%; if none qualifies, the highest predicted chance. Outcomes are the logged runs of the picked setups.
+
+| Policy | Right | Est. $ per 100 questions | Est. $ per right answer |
+|---|---|---|---|
+| Always L2 reasoning off | 97/100 (97%) | est. $0.13 | est. $0.0013 |
+| Always L3 reasoning on | 94/100 (94%) | est. $0.53 | est. $0.0056 |
+| Router (model) | 97/100 (97%) | est. $0.16 | est. $0.0016 |
+| Router (baseline averages) | 97/100 (97%) | est. $0.13 | est. $0.0013 |
+
+Router picks: L2 reasoning off 75, L3 reasoning off 13, L2 reasoning on 6, L0 reasoning off 3, L1 reasoning off 3.
+
+**The router does not beat always L2 reasoning off: it costs +23% and gets the same number of right answers (McNemar p = 1).** On this bank one setup, L2 reasoning off, is right 97% of the time at nearly the lowest cost, so there is little room for a router to win; it can only lose by sending questions to pricier setups.
+
+### Unseen questions
+
+Pending: 29/160 unseen runs logged so far; rerun this script when the unseen grid has finished (`python scripts/run_grid.py --bank questions/unseen.csv`).
+
+### Limits
+
+- 100 training questions from one hand-written bank and one model; the features are simple text cues.
+- Accuracy on this bank is near 100% at L2 and L3, so most of the chance-right signal is the setup itself; question features add little on top.
+- Dollar figures are estimates (tokens x public price), as everywhere on this page.
+<!-- preflight:end -->
