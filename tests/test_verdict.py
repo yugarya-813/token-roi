@@ -55,3 +55,21 @@ def test_predicted_accuracy_says_about_with_range():
                                  (0.00093, "$0.00093"), (0.003, "$0.003"), (-0.06, "-$0.06")])
 def test_fmt_usd(x, s):
     assert fmt_usd(x) == s
+
+
+@pytest.mark.parametrize("acc_b, expect", [
+    (0.9672, "buys less than 1 more right answer per 100 ("),  # +0.3 pts: rounds to 0, must not say "0 more"
+    (0.9729, "buys less than 1 more right answer per 100 ("),  # +0.9 pts: rounds to 1, still under one
+    (0.9743, "buys 1 more right answer ("),                    # exactly +1 pt
+])
+def test_gain_under_one_per_100_says_less_than_1(acc_b, expect):
+    a = Setup("L2", 0.9643, 3492, 0.0012916)
+    b = Setup("L3", acc_b, 3834, 0.0013843)
+    v = verdict(a, b)
+    assert expect in v.sentence
+    assert "buys 0 more" not in v.sentence
+
+
+def test_zero_cost_gain_under_one_per_100():
+    v = verdict(Setup("A", 0.50, 1000, 0.002), Setup("B", 0.503, 1000, 0.002))
+    assert "It costs no more and gets less than 1 more right answer per 100." in v.sentence

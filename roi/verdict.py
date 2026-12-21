@@ -77,11 +77,13 @@ def verdict(a: Setup, b: Setup, value: float = 1.00) -> Verdict:
     per = extra_cost / delta
     tok_per = extra_tokens / delta
     n_more = round(delta * 100)
+    small = delta * 100 < 1  # a gain under one right answer per 100 must not read as "0 more"
     if extra_cost <= 0:
-        buys = f"It costs no more and gets {n_more} more right."
+        gets = "less than 1 more right answer per 100" if small else f"{n_more} more right"
+        buys = f"It costs no more and gets {gets}."
     else:
-        buys = (f"The extra {fmt_usd(extra_cost * 100)} buys {n_more} more right "
-                f"answer{'s' if n_more != 1 else ''} ({fmt_usd(per)} each).")
+        more = "less than 1 more right answer per 100" if small else f"{n_more} more right answer{'s' if n_more != 1 else ''}"
+        buys = f"The extra {fmt_usd(extra_cost * 100)} buys {more} ({fmt_usd(per)} each)."
     r = round(per, 9)  # exact boundaries must not flip on float noise
     if r < round(0.8 * value, 9):
         color, label = GREEN, "Worth it"
