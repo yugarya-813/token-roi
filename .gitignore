@@ -28,3 +28,6 @@ frontend/public/data/
 frontend/test-results/
 frontend/playwright-report/
 *.tsbuildinfo
+
+# brag video output (renders, compositions)
+brag-output/
