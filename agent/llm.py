@@ -177,3 +177,32 @@ class LLM:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({k: v for k, v in asdict(r).items() if k != "cached"}), encoding="utf-8")
         return r
+
+    def count_tokens(self, text: str, model: str | None = None) -> int:
+        """Exact input token count from Gemini countTokens. Cached by model + text (cache/llm/count_*).
+        Google's docs do not say whether countTokens counts against the free-tier daily request limit,
+        so each real request is logged in the ledger (kind=count_tokens) and counts toward our daily cap."""
+        name = self.resolve_model(model)
+        key = hashlib.sha256(json.dumps({"count_tokens": name, "text": text}, sort_keys=True).encode()).hexdigest()
+        path = self.cache_dir / f"count_{key}.json"
+        if path.exists():
+            return int(json.loads(path.read_text(encoding="utf-8"))["total_tokens"])
+        if self.calls_today() >= self.daily_cap:
+            raise DailyCapReached(f"{self.daily_cap} LLM requests already made today (llm_daily_call_cap)")
+
+        def attempt():
+            if self.calls_today() >= self.daily_cap:
+                raise DailyCapReached(f"{self.daily_cap} LLM requests already made today (llm_daily_call_cap)")
+            row = {"model": name, "ok": False, "kind": "count_tokens"}
+            try:
+                out = self.client.models.count_tokens(model=name, contents=text)
+                row["ok"] = True
+                return out
+            finally:
+                self._ledger_add(row)
+
+        resp = call_with_retry(attempt, label=f"{name} count_tokens", sleep=self._sleep, log=self._log, **self.retry)
+        n = int(resp.total_tokens)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"model": name, "total_tokens": n}), encoding="utf-8")
+        return n
