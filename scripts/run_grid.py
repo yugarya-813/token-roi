@@ -178,12 +178,14 @@ def main() -> int:
     ap.add_argument("--ids", help="comma-separated subset of question ids (e.g. a smoke test)")
     ap.add_argument("--max-runs", type=int, help="stop after this many new runs")
     ap.add_argument("--no-dry-run", action="store_true", help="skip BigQuery dry runs (bytes_estimated)")
+    ap.add_argument("--bank", help="question bank CSV (default questions/bank.csv), e.g. questions/unseen.csv")
     a = ap.parse_args()
     cfg = load_config()
     ids = [i.strip() for i in a.ids.split(",") if i.strip()] if a.ids else None
     try:
         with GridLock(resolve("logs/grid.lock")):
-            run_grid(bank=read_bank(), cfg=cfg, llm=LLM(cfg), engine=DuckDBEngine(), log=RunLog(),
+            bank = read_bank(Path(a.bank)) if a.bank else read_bank()
+            run_grid(bank=bank, cfg=cfg, llm=LLM(cfg), engine=DuckDBEngine(), log=RunLog(),
                      dry_run=None if a.no_dry_run else BigQueryDryRun(), ids=ids, max_runs=a.max_runs)
     except GridLocked as e:
         print(f"not started: {e}")
