@@ -59,7 +59,10 @@ def main() -> int:
     cfg = load_config()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--no-bigquery", action="store_true")
+    ap.add_argument("--bank", default=str(BANK), help="question bank CSV (default questions/bank.csv)")
+    ap.add_argument("--report", default=str(REPORT), help="report CSV (default questions/gold_check.csv)")
     a = ap.parse_args()
+    bank_path, report_path = Path(a.bank), Path(a.report)
     rel_tol = cfg["grading"]["rel_tol"]
     gate = int(cfg["gold_real_run_max_bytes"])
 
@@ -70,7 +73,7 @@ def main() -> int:
         from warehouse.bq import BigQueryRunner
         bq = BigQueryRunner(cfg)
 
-    bank = read_bank()
+    bank = read_bank(bank_path)
     report, problems = [], 0
     for q in bank:
         r = {"id": q["id"], "answer_type": q["answer_type"], "gold_answer": "", "naive_answer": "",
@@ -116,14 +119,14 @@ def main() -> int:
         print(f"{q['id']}  {t:<8} gold={r['gold_answer']:<28} naive={r['naive_answer']:<28} "
               f"dry={r['bq_dry_run_bytes'] or '-':>11} agree={r['duckdb_bq_agree'] or '-'}", flush=True)
 
-    write_bank(bank)
-    with open(REPORT, "w", newline="", encoding="utf-8") as f:
+    write_bank(bank, bank_path)
+    with open(report_path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(report[0]))
         w.writeheader()
         w.writerows(report)
     if bq is not None:
         print(f"BigQuery billed this month (ledger): {bq.month_billed() / 1e6:.1f} MB")
-    print(f"Wrote {BANK.name} gold answers and {REPORT.name}. DuckDB/BigQuery disagreements: {problems}")
+    print(f"Wrote {bank_path.name} gold answers and {report_path.name}. DuckDB/BigQuery disagreements: {problems}")
     return 1 if problems else 0
 
 

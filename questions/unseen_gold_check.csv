@@ -1,0 +1,21 @@
+id,answer_type,gold_answer,naive_answer,trap_changes_answer,naive_rel_diff,bq_dry_run_bytes,bq_bytes_billed,bq_ran,bq_answer,duckdb_bq_agree
+U01,count,15122,15369,yes,1.6334%,50646891,51380224,cached,15122,yes
+U02,count,1462,1471,yes,0.6156%,4334664,10485760,cached,1462,yes
+U03,sum,1744624098.54,1772406027.55,yes,1.5924%,52297038,52428800,cached,1744624098.54,yes
+U04,list,"[""collision"", ""theft"", ""water""]",,,,55437687,55574528,cached,"[""collision"", ""theft"", ""water""]",yes
+U05,average,3.49,,,,40116323,40894464,cached,3.49,yes
+U06,count,2477,2489,yes,0.4845%,15931258,20971520,cached,2477,yes
+U07,sum,225827081.74,229319508.61,yes,1.5465%,24877248,25165824,cached,225827081.74,yes
+U08,count,56752,34192,yes,39.7519%,127072951,,no (dry run over limit),,
+U09,count,1900,2179,yes,14.6842%,38998302,39845888,cached,1900,yes
+U10,sum,34168448.23,35008594.16,yes,2.4588%,21032538,22020096,cached,34168448.23,yes
+U11,average,5467.75,3517.86,yes,35.6617%,85803316,85983232,cached,5467.75,yes
+U12,count,30634,54448,yes,77.7372%,18201178,20971520,cached,30634,yes
+U13,count,11863,12061,yes,1.6691%,70831998,71303168,cached,11863,yes
+U14,sum,884681.83,903350.81,yes,2.1102%,16976187,20971520,cached,884681.83,yes
+U15,count,50377,50617,yes,0.4764%,48165859,48234496,cached,50377,yes
+U16,sum,2803784482.02,2927360949.56,yes,4.4075%,84448024,84934656,cached,2803784482.02,yes
+U17,average,42404.18,43890.8,yes,3.5058%,75746452,76546048,yes,42404.18,yes
+U18,count,76130,77016,yes,1.1638%,50549494,51380224,yes,76130,yes
+U19,cannot_answer,(cannot answer),,,,,,,,
+U20,cannot_answer,(cannot answer),0,yes,,,,,,
