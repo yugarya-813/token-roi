@@ -616,8 +616,8 @@ def render_md(R: dict, fig_rel: str = "figures") -> str:
           f"- **Prices are estimates** from `meter/prices.yaml` (checked {gem.get('checked_on', '?')}). Nothing was "
           f"billed. " + ("The BigQuery price is marked unconfirmed there. " if bq.get("confirmed") is False else "")
           + "These runs read local DuckDB, so no scan cost enters the estimates.",
-          "- **Accuracy is measured, not predicted.** The pre-flight estimator (Phases 6-7) will predict it; this "
-          "page is the ground truth it trains on.",
+          "- **Accuracy is measured, not predicted.** The pre-flight estimator (section below) predicts it before "
+          "a question runs; this page is the ground truth it trains on.",
           ""]
     return "\n".join(L)
 

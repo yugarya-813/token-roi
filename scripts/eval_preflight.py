@@ -180,7 +180,7 @@ def render(R: dict) -> str:
          f"always guessing the overall share right, {_pct(R['base_rate'])}, scores {R['brier_base']:.3f}).", "",
          _md_table(METRIC_HEAD, _metric_rows(R["cv_metrics"])), "",
          "![Calibration](figures/calibration.png)", "",
-         "Calibration (held-out bank folds" + (" and unseen questions" if R["unseen"] else "") + "): "
+         "Calibration (held-out bank folds): "
          + "; ".join(f"predicted {_pct(b['mean_p'])} -> right {b['right']}/{b['n']}" for b in R["calib"]) + ".", "",
          "### Router test (held-out folds)", "",
          f"Per question, pick the cheapest setup (by predicted est. $) whose predicted chance right is at least "
@@ -194,10 +194,12 @@ def render(R: dict) -> str:
     if R["unseen"]:
         U = R["unseen"]
         L += ["### Unseen questions (the real new-question test)", "",
-              f"{U['n_q']} new questions written after the grid (`questions/unseen.csv`, gold answers checked on "
-              f"DuckDB and BigQuery), never used in training or tuning. The final model, trained on all 100 bank "
-              f"questions, predicted them; then the grid ran them ({U['n_runs']} runs).", "",
+              f"{U['n_q']} new questions written after the grid (`questions/unseen.csv`; {U['gold_note']}), never "
+              f"used in training or tuning. The final model, trained on all 100 bank questions, predicted them; "
+              f"then the grid ran them ({U['n_runs']} runs).", "",
               _md_table(METRIC_HEAD, _metric_rows(U["metrics"])), "",
+              "Calibration (unseen questions, also in the chart above): "
+              + "; ".join(f"predicted {_pct(b['mean_p'])} -> right {b['right']}/{b['n']}" for b in U["calib"]) + ".", "",
               _md_table(POLICY_HEAD, _policy_rows(U["policies"])), "",
               f"Router picks: {U['picks']}.", "", f"**{U['sentence']}**", "",
               f"With {U['n_q']} questions every number here has a wide range (one question = 5 points of accuracy).", ""]
@@ -223,6 +225,22 @@ def write_section(md_path: Path, section: str) -> None:
 
 
 # ---------------------------------------------------------------- main
+
+def gold_note(report: Path) -> str:
+    """One phrase on how the unseen gold answers were checked, read from the check_gold report."""
+    if not report.exists():
+        return "gold answers checked on DuckDB"
+    rep = pd.read_csv(report, dtype=str).fillna("")
+    agree = rep[rep["duckdb_bq_agree"] == "yes"]["id"].tolist()
+    over = rep[rep["bq_ran"].str.startswith("no (dry run over limit")]["id"].tolist()
+    no_sql = rep[(rep["bq_ran"] == "") & (rep["duckdb_bq_agree"] == "")]["id"].tolist()
+    parts = [f"gold answers from SQL on DuckDB; {len(agree)} re-run on BigQuery and agreed"]
+    if over:
+        parts.append(f"{', '.join(over)} DuckDB only (scan over the BigQuery cap)")
+    if no_sql:
+        parts.append(f"{len(no_sql)} vague with no SQL")
+    return ", ".join(parts)
+
 
 def run(cfg=None, *, bank_path=None, unseen_path=None, db=None, out_md=None, fig=None, model_out=None,
         llm=None, dry_run=None, count=None, n_boot=M.N_BOOT, log=print) -> dict:
@@ -315,7 +333,8 @@ def run(cfg=None, *, bank_path=None, unseen_path=None, db=None, out_md=None, fig
             U = {"n_q": len(us), "n_runs": int(len(urows)),
                  "metrics": {"Baseline (per-setup averages)": M.metrics(bpred), "Model (final)": M.metrics(upred)},
                  "policies": [{k: v for k, v in p.items()} for p in upol], "picks": _picks(uroute),
-                 "sentence": router_sentence(upol), "pred": upred}
+                 "sentence": router_sentence(upol), "pred": upred,
+                 "calib": M.calibration(upred), "gold_note": gold_note(unseen_p.with_name(unseen_p.stem + "_gold_check.csv"))}
 
     y = rows["correct"].to_numpy()
     calib_series = {"bank, held-out folds": chosen}

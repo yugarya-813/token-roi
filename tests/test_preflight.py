@@ -201,3 +201,14 @@ def test_write_section_replaces_between_markers(tmp_path):
     write_section(md, f"{START}\nB\n{END}")
     text = md.read_text(encoding="utf-8")
     assert text.count(START) == 1 and "\nB\n" in text and "\nA\n" not in text and text.startswith("# R")
+
+
+def test_gold_note_reads_the_check_report(tmp_path):
+    from scripts.eval_preflight import gold_note
+    rep = tmp_path / "unseen_gold_check.csv"
+    rep.write_text("id,bq_ran,duckdb_bq_agree\nU01,yes,yes\nU02,cached,yes\nU03,no (dry run over limit),\nU04,,\n",
+                   encoding="utf-8")
+    note = gold_note(rep)
+    assert "2 re-run on BigQuery and agreed" in note
+    assert "U03 DuckDB only" in note and "1 vague with no SQL" in note
+    assert gold_note(tmp_path / "missing.csv") == "gold answers checked on DuckDB"

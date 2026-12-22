@@ -1,6 +1,6 @@
 # Results: what the extra tokens buy
 
-Generated 2026-12-21 by `scripts/analyze.py` from `logs/runs.duckdb` (800 runs, 100 questions x 8 setups, model `gemini-3.5-flash-lite`, runs logged 2026-12-19 to 2026-12-21). Every number below is computed from that log. **Dollar figures are estimates**: tokens x the public paid price ($0.30 input / $2.50 output per 1M tokens, checked 2026-12-18). The runs used free tiers; nothing was billed.
+Generated 2026-12-22 by `scripts/analyze.py` from `logs/runs.duckdb` (800 runs, 100 questions x 8 setups, model `gemini-3.5-flash-lite`, runs logged 2026-12-19 to 2026-12-21). Every number below is computed from that log. **Dollar figures are estimates**: tokens x the public paid price ($0.30 input / $2.50 output per 1M tokens, checked 2026-12-18). The runs used free tiers; nothing was billed.
 
 ## Summary
 
@@ -175,14 +175,14 @@ The verdict alone (green at $1.00) would step up to L2 reasoning on (est. $537.0
 - **One model.** Every run used `gemini-3.5-flash-lite`. Other models will land elsewhere on the chart.
 - **100 questions, one run each per setup.** Ranges are wide (about +/-10 points near the middle); repeat runs were not made, so run-to-run variation is not measured.
 - **Prices are estimates** from `meter/prices.yaml` (checked 2026-12-18). Nothing was billed. The BigQuery price is marked unconfirmed there. These runs read local DuckDB, so no scan cost enters the estimates.
-- **Accuracy is measured, not predicted.** The pre-flight estimator (Phases 6-7) will predict it; this page is the ground truth it trains on.
+- **Accuracy is measured, not predicted.** The pre-flight estimator (section below) predicts it before a question runs; this page is the ground truth it trains on.
 
 <!-- preflight:start -->
 ## Pre-flight estimator (Phases 6-7)
 
 Predicts each setup's cost and chance of a right answer **before** running a question. Features are only what is known up front: the question text (length, dates and quarters, state names, words such as payout / members / open / top, how many tables it points to, words the schema does not know), the exact prompt tokens per level, and a cheap draft SQL with a free BigQuery dry run. Difficulty, traps, expected level and gold answers are never used. Code: `preflight/`; this section: `scripts/eval_preflight.py`.
 
-- **Prompt tokens:** exact. Each level's prompt is fixed text plus the question, so tokens = base(level) + countTokens(question) (minus a constant 1 token at the join, learned on 3 bank questions). A new question needs 1 countTokens request. Google's docs do not say whether countTokens counts against the free daily request limit, so we count it against ours. 
+- **Prompt tokens:** exact. Each level's prompt is fixed text plus the question, so tokens = base(level) + countTokens(question) (minus a constant 1 token at the join, learned on 3 bank questions). A new question needs 1 countTokens request. Google's docs do not say whether countTokens counts against the free daily request limit, so we count it against ours. Check on the 20 unseen questions: base + count matched the exact count the real calls reported in 80/80 prompts (worst difference 0 tokens).
 - **Draft SQL:** kept. Rule fixed in advance: keep it only if Brier improves by at least 0.01 or token median error by at least 10%. Measured: Brier 0.112 -> 0.099 (+0.013 better), output+thinking token median error 63 -> 44 (+30% better). For a new question it costs 1 extra LLM call (about est. $0.00083) and a free dry run.
 - **Models:** baseline = per-setup averages. Model = one L2 logistic regression for chance right and ridge regressions on log tokens and on calls, tuned by inner cross-validation. Ranges: chance right = 10th-90th percentile of 100 question-bootstrap refits; tokens and est. $ = 80% range from out-of-fold errors per setup.
 
@@ -215,9 +215,29 @@ Router picks: L2 reasoning off 75, L3 reasoning off 13, L2 reasoning on 6, L0 re
 
 **The router does not beat always L2 reasoning off: it costs +23% and gets the same number of right answers (McNemar p = 1).** On this bank one setup, L2 reasoning off, is right 97% of the time at nearly the lowest cost, so there is little room for a router to win; it can only lose by sending questions to pricier setups.
 
-### Unseen questions
+### Unseen questions (the real new-question test)
 
-Pending: 29/160 unseen runs logged so far; rerun this script when the unseen grid has finished (`python scripts/run_grid.py --bank questions/unseen.csv`).
+20 new questions written after the grid (`questions/unseen.csv`; gold answers from SQL on DuckDB; 17 re-run on BigQuery and agreed, U08 DuckDB only (scan over the BigQuery cap), 2 vague with no SQL), never used in training or tuning. The final model, trained on all 100 bank questions, predicted them; then the grid ran them (160 runs).
+
+| Predictor | Brier | Output+thinking tokens: median error (%) | Inside 80% range | Input tokens: median error (%) | Est. $ per 100 q: median error (%) | $ inside 80% range | Calls: median error |
+|---|---|---|---|---|---|---|---|
+| Baseline (per-setup averages) | 0.113 | 87 (24%) | 89% | 33 (1%) | est. $0.02 (13%) | 87% | 0.09 |
+| Model (final) | 0.098 | 56 (20%) | 81% | 46 (2%) | est. $0.02 (11%) | 82% | 0.02 |
+
+Calibration (unseen questions, also in the chart above): predicted 3% -> right 0/26; predicted 16% -> right 1/11; predicted 22% -> right 0/3; predicted 36% -> right 2/4; predicted 44% -> right 2/8; predicted 55% -> right 4/7; predicted 65% -> right 6/7; predicted 73% -> right 7/9; predicted 88% -> right 15/17; predicted 97% -> right 62/68.
+
+| Policy | Right | Est. $ per 100 questions | Est. $ per right answer |
+|---|---|---|---|
+| Always L2 reasoning off | 19/20 (95%) | est. $0.14 | est. $0.0015 |
+| Always L3 reasoning on | 18/20 (90%) | est. $0.49 | est. $0.0055 |
+| Router (model) | 19/20 (95%) | est. $0.16 | est. $0.0017 |
+| Router (baseline averages) | 19/20 (95%) | est. $0.14 | est. $0.0015 |
+
+Router picks: L2 reasoning off 17, L2 reasoning on 2, L3 reasoning off 1.
+
+**The router does not beat always L2 reasoning off: it costs +14% and gets the same number of right answers (McNemar p = 1).**
+
+With 20 questions every number here has a wide range (one question = 5 points of accuracy).
 
 ### Limits
 
