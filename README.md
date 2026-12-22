@@ -1,67 +1,177 @@
 # Token ROI Tracker
 
-Before an AI agent answers a data-analysis question, this tool predicts what the answer will cost
-(tokens, data scanned, estimated dollars) and how likely it is to be right for each setup. Then it
-says, in one plain sentence, whether the extra cost of a richer setup is worth it.
+Know what an AI data query will cost, and whether it's worth it, before it runs.
 
-> "Out of 100 questions like this, basic gets 70 right for $0.03 and rich gets 90 right for $0.09.
-> The extra $0.06 buys 20 more right answers ($0.003 each). Worth it."
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![React 19](https://img.shields.io/badge/react-19-149ECA?logo=react&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-246%20backend%20%2B%2017%20frontend%20passing-2EA043)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-## Why it matters
-AI agents that query a data warehouse spend money in two places: model tokens and data scanned.
-Giving the model more context (column descriptions, business rules, worked examples) costs more
-tokens but often gets more answers right. Today you find out what a question cost only after it
-ran. This project estimates the cost and the chance of a right answer **before execution**, so a
-team can pick the cheapest setup that is good enough and block queries that would scan too much data.
+**Live site:** [VERCEL_URL](https://VERCEL_URL) · **Full results:** [docs/results.md](docs/results.md)
 
-All numbers come from logged runs. Dollar figures are **estimates** (tokens x the public paid
-price, plus BigQuery bytes x the on-demand price); the project itself runs at zero cost on free
-tiers. All member data is generated fake insurance data.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/home-light.png">
+  <img alt="Home page: tokens, estimated cost per 100 questions and chance right for each context level" src="docs/images/home-light.png">
+</picture>
+
+An AI agent that answers questions over a data warehouse can be given more context (column
+descriptions, business rules, worked examples) and can be asked to reason first. Both cost tokens.
+This project measures what each extra token buys in right answers, predicts it for a new question
+before it runs, and states the trade-off in one plain sentence.
+
+All data is generated fake data. Dollar figures are **estimates**: tokens x the public paid price
+per token. Every run used free tiers; nothing was billed.
+
+## Key results
+
+From 800 logged runs (100 questions x 8 setups, model `gemini-3.5-flash-lite`). Source:
+[docs/results.md](docs/results.md).
+
+- **Best value: L2 (business rules), reasoning off.** 97% right (95% range 92-99%) for est. $0.13
+  per 100 questions.
+- **Business rules are the step that matters.** Going from L1 to L2 fixed 61 questions and broke 0
+  (McNemar p = 8.7e-19).
+- **Reasoning costs 3.8x to 17.1x more per question.** It helped a lot at L0 and L1, where context is
+  thin (L1: 36% to 81%), but at L2 and L3 the change is within noise.
+- **At 100,000 questions a month:** always L3 with reasoning would cost about est. $527.55 for
+  ~94,000 right answers; L2 without reasoning about est. $129.38 for ~97,000.
+
+## Results
+
+| Setup | Right | 95% range | Avg tokens per question | Est. $ per 100 questions |
+|---|---|---|---:|---:|
+| L0, reasoning off | 19% | 13-28% | 683 | est. $0.04 |
+| L0, reasoning on | 28% | 20-37% | 3,052 | est. $0.62 |
+| L1, reasoning off | 36% | 27-46% | 2,505 | est. $0.10 |
+| L1, reasoning on | 81% | 72-87% | 5,179 | est. $0.77 |
+| **L2, reasoning off** | **97%** | **92-99%** | **3,498** | **est. $0.13** |
+| L2, reasoning on | 98% | 93-99% | 5,071 | est. $0.54 |
+| L3, reasoning off | 96% | 90-98% | 3,840 | est. $0.14 |
+| L3, reasoning on | 94% | 88-97% | 5,390 | est. $0.53 |
+
+Avg tokens = input + output + thinking. Range = 95% Wilson interval, n = 100 per setup.
+
+![Estimated cost vs accuracy for the 8 setups](docs/figures/cost_vs_accuracy.png)
 
 ## How it works
-```
-question
-  -> preflight/  predict cost + chance of a right answer per setup (before running)
-  -> roi/        worth-it verdict comparing setups
-  -> router/     pick the setup the verdict favors; block huge scans
-  -> agent/      build context -> LLM writes SQL -> SQL guard -> run -> LLM answers
-  -> meter/      log actual tokens, calls, bytes, latency, est. $, right or wrong
-  -> logs train preflight/
-api/ (FastAPI) serves this to frontend/ (React)
-```
-- **Setups compared:** 4 context levels (L0 table and column names only ... L3 with business rules
-  and example questions), each with model reasoning off or on.
-- **Model:** Gemini Flash-Lite (free tier). **Warehouse:** BigQuery sandbox (about 1 GB of fake
-  data) with a local DuckDB copy.
-- **Safety:** the agent may only run a single read-only `SELECT`; every real BigQuery query has a
-  byte cap, and data-scan size is measured with free dry runs.
-- **Grading:** each answer is compared to a stored correct answer (counts exact, sums and averages
-  within 0.1%). No AI judge.
 
-## How to run
-Needs Python 3.11+, a Gemini API key in `.env` (`GEMINI_API_KEY`), and for BigQuery a
-`gcloud auth application-default login`.
+```mermaid
+flowchart LR
+    Q[Question] --> P[Pre-flight estimate<br/>tokens, est. $, chance right]
+    P --> V[Worth-it verdict]
+    V --> A[Agent<br/>build context, write SQL]
+    A --> G[SQL guard<br/>read-only SELECT]
+    G --> W[(Warehouse<br/>DuckDB / BigQuery)]
+    W --> R[Answer]
+    R --> M[Meter<br/>log tokens, bytes, est. $, right?]
+    M -->|trains| P
 ```
+
+- **Context levels.** L0: table and column names. L1: + column descriptions and sample values.
+  L2: + business definitions (for example, "payout" means paid claims only). L3: + 3 example
+  questions with correct SQL.
+- **Reasoning.** Each level runs with the model's thinking off and on: 8 setups in all.
+- **Grading.** Each answer is compared to a stored, verified answer: counts exact, sums and
+  averages within 0.1%. No AI judge.
+- **Pre-flight estimate.** Before running, it predicts tokens, est. $ and chance right per setup,
+  each with a range. It uses only what is known up front: question text, exact prompt token counts,
+  and a cheap draft SQL with a free BigQuery dry run. Held-out Brier score 0.099 vs 0.113 for
+  per-setup averages.
+- **Verdict.** A richer setup is "worth it" when its est. cost per extra right answer is below
+  what a right answer is worth to you (default $1.00).
+
+## Methodology
+
+| Part | What was done |
+|---|---|
+| Warehouse | Fake insurance data: 5 tables (members, policies, claims, payments, service calls), about 0.9 GB, in DuckDB and the BigQuery sandbox |
+| Traps | Built into the data: duplicate claims, test accounts, reversed payments, paid vs. unpaid payouts, member vs. risk state, open vs. reopened claims, and more (10 in all) |
+| Question bank | 100 questions: 30 easy, 40 medium, 20 hard, 10 vague. Gold answers come from hand-written SQL on DuckDB; 83 were re-run on BigQuery and all 83 agreed (7 skipped for scanning over the 100 MB cap; 10 vague questions have no SQL) |
+| Grid | Every question x every setup, once: 800 runs, resumable, inside the free daily request limit |
+| Ranges | 95% Wilson intervals on each accuracy |
+| Paired tests | McNemar's exact test, question by question, for each pair of setups |
+| Pre-flight check | 5-fold cross-validation grouped by question, so a question's 8 setups are never split across training and test |
+| Unseen test | 20 new questions with verified answers, not used in training. Grid in progress (98 of 160 runs); results will be added to [docs/results.md](docs/results.md) |
+
+A router that picks the cheapest setup predicted to be at least 90% right was also tested on
+held-out folds. It does not beat always using L2 without reasoning: same 97/100 right, +23% est. cost.
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Model | Gemini Flash-Lite via `google-genai` (free tier) |
+| Data | DuckDB, BigQuery sandbox (dry runs and byte caps), pandas, `sqlglot` |
+| Analysis | numpy, SciPy, matplotlib |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Motion |
+| Tests | pytest, Vitest, Playwright |
+
+## Quickstart
+
+Needs Python 3.11+ and Node 20.19+. A Gemini API key is needed only to run questions: set
+`GEMINI_API_KEY` as an environment variable or in `.env`.
+
+```bash
+# 1. setup
 python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-python data/generate.py && python warehouse/load.py        # build the fake warehouse
-python -m agent.run --ids Q001 --levels L0,L3               # answer one question at two levels
-python scripts/run_grid.py --resume                         # all questions x all setups (resumable)
-python scripts/grid_status.py                               # progress and accuracy so far
-pytest -q                                                   # tests
+.venv/Scripts/pip install -r requirements.txt        # macOS/Linux: .venv/bin/pip
+
+# 2. build the fake warehouse (local DuckDB)
+python data/generate.py
+python warehouse/load.py --target duckdb
+
+# 3. answer one question at two context levels
+python -m agent.run --ids Q001 --levels L0,L2
+
+# 4. run the analysis (writes docs/results.md and charts from logs/runs.duckdb)
+python scripts/analyze.py
+
+# 5. run the site
+python scripts/export_dashboard.py                   # writes frontend/public/data/summary.json
+cd frontend && npm ci && npm run dev
 ```
-The grid stays inside the free daily request limit: it stops at the cap and resumes the next
-day. `scripts/run_grid_daily.ps1` is the entry point for a once-a-day Windows scheduled task.
 
-## Status (2026-12-19)
-Phase 4 of 10: measuring every question at every setup.
-- Done: fake warehouse (5 tables, about 1 GB), 100-question bank with checked answers, the agent
-  with SQL guard and cost meter, and the grid runner.
-- Grid: 224 of 800 runs logged; about 2.5 more days at the free daily limit.
-- Early accuracy (L0 is names only, L2 adds business rules), from the runs so far:
-  L0 12-19% right, L1 23-73%, L2 92-96%, L3 89-94%. Per run, L0 costs about $0.0004 (est.) and
-  L2/L3 without reasoning about $0.0013-0.0014 (est.).
-- Next: ROI analysis and the worth-it verdict, then the pre-flight estimator, router, safety
-  tests, and the web app.
+Other commands: `python scripts/run_grid.py --resume` (all questions x all setups),
+`python -m preflight.estimate "your question"` (a pre-flight quote), `pytest -q` (tests).
 
-Progress snapshots: [docs/grid_progress.md](docs/grid_progress.md). Work log: [docs/devlog.md](docs/devlog.md).
+## Project structure
+
+```
+agent/       context builder, LLM client, SQL guard, single-question runner
+data/        fake data generator
+warehouse/   DuckDB / BigQuery loading and runner, schema_docs.yaml (the context)
+questions/   question bank, unseen questions, grading, gold-answer check
+meter/       run log and prices
+roi/         worth-it verdict
+preflight/   pre-flight estimator and trained model
+scripts/     grid runner, analysis, pre-flight evaluation, dashboard export
+frontend/    React site
+docs/        results, charts, dev log
+tests/       backend tests
+```
+
+## Limitations
+
+- **Fake data.** One synthetic insurance warehouse; real schemas are messier.
+- **One model.** All 800 runs use `gemini-3.5-flash-lite`. Other models may rank the setups differently.
+- **100 questions.** Ranges are wide: 95% ranges for the top setups overlap.
+- **One run per setup.** Model output varies; each question x setup was run once.
+- **Estimated prices.** Dollar figures are tokens x public price, not a bill. The runs read local
+  DuckDB, so no data-scan cost is included.
+
+## Roadmap
+
+- Finish the unseen-question test and report it
+- Router with a data-scan limit, compared with always L3
+- Safety tests: SQL guard and prompt injection
+- API and the Ask, Results, Analysis and Settings screens
+
+## License
+
+[MIT](LICENSE)
+
+## More
+
+- [Dev log](docs/devlog.md): how the project was built, phase by phase
+- [Grid progress](docs/grid_progress.md): snapshots taken while the 800 runs were logged
