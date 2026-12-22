@@ -44,6 +44,11 @@ query_cache_dir: cache/queries  # results cached by SQL text, so a query never r
 
 value_of_right_answer: 1.00     # dollars, editable in the UI
 
+router:                         # router/policy.py
+  rule: value                   # value = max(chance right x value_of_right_answer - est. $); threshold = Phase 7 rule
+  threshold: 0.9                # used by rule: threshold
+  max_scan_bytes: 1000000000    # 1 GB: a query whose dry run says more is not run (safety net)
+
 agent:
   max_sql_retries: 2            # SQL regenerations after a guard rejection or query error
   result_rows_to_llm: 50        # result rows shown to the model for the final answer

@@ -135,11 +135,25 @@ class BigQueryDryRun:
 
 # ---------------------------------------------------------------- one run
 
+def _scan_estimate(sql: str, engine, dry_run) -> tuple[int | None, str | None]:
+    """(bytes, error) from a free dry run: the BigQuery engine's own, else the dry_run callable."""
+    fn = engine.bq.dry_run if getattr(engine, "name", "") == "bigquery" else dry_run
+    if fn is None:
+        return None, "no dry run available for the scan limit"
+    try:
+        return int(fn(sql)), None
+    except Exception as e:  # noqa: BLE001
+        return None, f"{type(e).__name__}: {str(e).splitlines()[0][:300]}"
+
+
 def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = None,
                  reasoning: bool = False, cfg: dict | None = None, today: dt.date | None = None,
-                 dry_run=None) -> dict:
+                 dry_run=None, max_scan_bytes: int | None = None) -> dict:
     """dry_run: optional callable(sql) -> bytes; used for bytes_estimated when the engine has none.
-    Its failure never fails the run (bytes_estimated NULL, reason in dry_run_error)."""
+    Its failure never fails the run (bytes_estimated NULL, reason in dry_run_error).
+    max_scan_bytes: scan limit (router). Before the query runs, a free dry run (the BigQuery engine's own,
+    else dry_run) estimates the scan; over the limit the query is not run, the error starts with
+    "ScanTooLarge" and the run is graded wrong. No estimate (no dry run, or it failed) never blocks."""
     cfg = cfg or load_config()
     max_retries = int(cfg["agent"]["max_sql_retries"])
     max_rows = int(cfg["agent"]["result_rows_to_llm"])
@@ -155,6 +169,7 @@ def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = N
     first = ctx.sql_prompt(q["question"], level, engine.name)
     reply = ask(first)
     sql, declined, result, error, retries = None, False, None, None, 0
+    scan_est, scan_blocked, dry_run_error = None, False, None
     for attempt in range(max_retries + 1):
         sql, declined = parse_sql_reply(reply)
         if declined:
@@ -164,6 +179,12 @@ def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = N
             if sql is None:
                 raise SqlRejected("no SQL found in the reply")
             sql = check(sql, "bigquery" if engine.name == "bigquery" else "duckdb")
+            if max_scan_bytes is not None:
+                scan_est, dry_run_error = _scan_estimate(sql, engine, dry_run)
+                if scan_est is not None and scan_est > max_scan_bytes:
+                    scan_blocked = True
+                    error = f"ScanTooLarge: dry run says {scan_est:,} bytes > limit {max_scan_bytes:,}; not run"
+                    break
             t0 = time.perf_counter()
             try:
                 result = engine.run(sql)
@@ -179,7 +200,7 @@ def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = N
 
     if declined:
         answer = CANNOT_ANSWER
-    elif result is None:
+    elif scan_blocked or result is None:
         answer = None
     else:
         rows = result["rows"]
@@ -192,15 +213,19 @@ def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = N
             answer, error = None, str(e)
 
     bytes_estimated = (result or {}).get("bytes_estimated")
-    dry_run_error = None
-    if dry_run is not None and result is not None and bytes_estimated is None:
+    if bytes_estimated is None:
+        bytes_estimated = scan_est
+    if dry_run is not None and result is not None and bytes_estimated is None and dry_run_error is None:
         try:
             bytes_estimated = int(dry_run(sql))
         except Exception as e:  # noqa: BLE001
             dry_run_error = f"{type(e).__name__}: {str(e).splitlines()[0][:300]}"
 
-    gold = parse_gold(q["gold_answer"], q["answer_type"])
-    correct = answer is not None and grade(answer, gold, q["answer_type"], cfg["grading"]["rel_tol"])
+    if q.get("answer_type"):
+        gold = parse_gold(q["gold_answer"], q["answer_type"])
+        correct = answer is not None and grade(answer, gold, q["answer_type"], cfg["grading"]["rel_tol"])
+    else:  # an ad-hoc question with no stored answer (router CLI): not graded
+        correct = None
     tokens = {k: sum(getattr(c, k) for c in calls) for k in ("input_tokens", "output_tokens", "thinking_tokens")}
     bytes_billed = int((result or {}).get("bytes_billed") or 0)
     all_cached = bool(calls) and all(c.cached for c in calls)
@@ -214,10 +239,10 @@ def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = N
         "latency_ms": sum(c.latency_ms for c in calls) + query_ms,
         "est_cost_usd": estimate_cost(model_name, tokens["input_tokens"], tokens["output_tokens"],
                                       tokens["thinking_tokens"], bytes_billed, on=today or dt.date.today()),
-        "correct": bool(correct), "error": error,
+        "correct": None if correct is None else bool(correct), "error": error,
         "created_at": dt.datetime.now(dt.timezone.utc).replace(tzinfo=None),
         "target": engine.name, "sql": sql, "answer": json.dumps(answer, default=str),
-        "gold_answer": q["gold_answer"], "prompt_version": ctx.PROMPT_VERSION, "llm_cached": all_cached,
+        "gold_answer": q.get("gold_answer"), "prompt_version": ctx.PROMPT_VERSION, "llm_cached": all_cached,
         "dry_run_error": dry_run_error,
     }
 
