@@ -245,3 +245,80 @@ With 20 questions every number here has a wide range (one question = 5 points of
 - Accuracy on this bank is near 100% at L2 and L3, so most of the chance-right signal is the setup itself; question features add little on top.
 - Dollar figures are estimates (tokens x public price), as everywhere on this page.
 <!-- preflight:end -->
+
+<!-- router:start -->
+## Router and scan limit (Phase 8)
+
+Generated 2026-12-22 by `scripts/eval_router.py` from the logged runs and the pre-flight predictions (0 LLM calls). Code: `router/`. Each policy picks one setup per question; its outcome is that setup's logged run. Bank questions use out-of-fold predictions (the model never saw the question it routes); unseen questions use the saved model.
+
+- **Value router** (default, `config.yaml` `router.rule: value`): per question, the setup with the highest expected value, predicted chance right x value of a right answer ($1.00) - predicted est. $. This is the worth-it verdict's trade-off applied per question.
+- **Threshold router** (Phase 7): the cheapest setup predicted at least 90% right.
+- **Scan limit** (default 1.0 GB): a query whose free BigQuery dry run says it would scan more is not run. Before running, the router only knows the draft SQL's scan (one per question) and blocks the whole question; at run time the real SQL's dry run decides (`agent/run.py`, `max_scan_bytes`).
+- **Pre-flight cost:** a router needs a quote first: 1 draft SQL call (about est. $0.00083 per question) plus a token count. Fixed setups skip it. The "+ pre-flight" column adds it.
+- **Scan $:** MB scanned x the BigQuery on-demand price ($6.25 per TiB, marked unconfirmed in `meter/prices.yaml`), ignoring the free 1 TiB a month. The runs read local DuckDB; the bytes are dry-run estimates of the same SQL on BigQuery. Runs with no estimate (declined or failed SQL) count as 0.
+- **Oracle:** the cheapest setup that was actually right for each question. Only hindsight can do this; it shows how much room a router has.
+
+### Bank, 100 questions (out-of-fold)
+
+| Policy | Right | 95% range | Est. $ / 100 q (runs) | + pre-flight | + scan | MB scanned / q | vs always L3 on (gained / lost, p) | Setups picked |
+|---|---|---|---|---|---|---|---|---|
+| Always L0 reasoning off | 19/100 | 13%-28% | est. $0.04 | - | est. $0.08 | 73 | +1 / -76, p = 1e-21 | L0 reasoning off 100 |
+| Always L2 reasoning off | 97/100 | 92%-99% | est. $0.13 | - | est. $0.16 | 47 | +3 / -0, p = 0.25 | L2 reasoning off 100 |
+| Always L3 reasoning on | 94/100 | 88%-97% | est. $0.53 | - | est. $0.55 | 44 | - | L3 reasoning on 100 |
+| Threshold router (90%) | 97/100 | 92%-99% | est. $0.16 | est. $0.24 | est. $0.27 | 47 | +3 / -0, p = 0.25 | L2 reasoning off 75, L3 reasoning off 13, L2 reasoning on 6, L0 reasoning off 3, L1 reasoning off 3 |
+| Value router ($1.00) | 97/100 | 92%-99% | est. $0.28 | est. $0.36 | est. $0.39 | 49 | +3 / -0, p = 0.25 | L3 reasoning off 41, L2 reasoning off 23, L2 reasoning on 19, L3 reasoning on 15, L1 reasoning on 2 |
+| Value router ($1.00) + scan limit 1.0 GB | 97/100 | 92%-99% | est. $0.28 | est. $0.36 | est. $0.39 | 49 | +3 / -0, p = 0.25 | L3 reasoning off 41, L2 reasoning off 23, L2 reasoning on 19, L3 reasoning on 15, L1 reasoning on 2 |
+| Oracle (upper bound) | 99/100 | 95%-100% | est. $0.13 | - | est. $0.16 | 58 | +5 / -0, p = 0.062 | L2 reasoning off 62, L0 reasoning off 20, L1 reasoning off 15, L2 reasoning on 1, L3 reasoning off 1, L0 reasoning on 1 |
+
+**Bank: the value router (with pre-flight cost) vs always L3 reasoning on: 3 more right answers (within noise, McNemar p = 0.25), est. $0.16 less per 100 questions; vs always L2 reasoning off: the same number of right answers, est. $0.23 more per 100 questions.**
+
+Why it pays more: at $1.00 per right answer, one point of predicted accuracy is worth $0.01 per question. L2 reasoning on costs est. $0.0041 more per question than L2 reasoning off, so a predicted gain of 0.4 points already pays for it. The router upgrades on predicted gains that small, which sit inside the model's uncertainty, and on these questions the upgrades added cost but no right answers.
+
+### Unseen, 20 questions
+
+| Policy | Right | 95% range | Est. $ / 100 q (runs) | + pre-flight | + scan | MB scanned / q | vs always L3 on (gained / lost, p) | Setups picked |
+|---|---|---|---|---|---|---|---|---|
+| Always L0 reasoning off | 3/20 | 5%-36% | est. $0.04 | - | est. $0.08 | 81 | +0 / -15, p = 6.1e-05 | L0 reasoning off 20 |
+| Always L2 reasoning off | 19/20 | 76%-99% | est. $0.14 | - | est. $0.17 | 51 | +1 / -0, p = 1 | L2 reasoning off 20 |
+| Always L3 reasoning on | 18/20 | 70%-97% | est. $0.49 | - | est. $0.52 | 51 | - | L3 reasoning on 20 |
+| Threshold router (90%) | 19/20 | 76%-99% | est. $0.16 | est. $0.24 | est. $0.27 | 48 | +1 / -0, p = 1 | L2 reasoning off 17, L2 reasoning on 2, L3 reasoning off 1 |
+| Value router ($1.00) | 18/20 | 70%-97% | est. $0.21 | est. $0.30 | est. $0.32 | 41 | +0 / -0, p = 1 | L3 reasoning off 9, L2 reasoning off 5, L3 reasoning on 3, L2 reasoning on 3 |
+| Value router ($1.00) + scan limit 1.0 GB | 18/20 | 70%-97% | est. $0.21 | est. $0.30 | est. $0.32 | 41 | +0 / -0, p = 1 | L3 reasoning off 9, L2 reasoning off 5, L3 reasoning on 3, L2 reasoning on 3 |
+| Oracle (upper bound) | 20/20 | 84%-100% | est. $0.13 | - | est. $0.16 | 59 | +2 / -0, p = 0.5 | L2 reasoning off 12, L0 reasoning off 3, L1 reasoning off 2, L3 reasoning off 2, L2 reasoning on 1 |
+
+**Unseen: the value router (with pre-flight cost) vs always L3 reasoning on: the same number of right answers, est. $0.20 less per 100 questions; vs always L2 reasoning off: 1 fewer right answer (within noise, McNemar p = 1), est. $0.16 more per 100 questions.**
+
+![Router vs fixed setups](figures/router.png)
+
+### Value of a right answer
+
+What the value router picks when a right answer is worth more or less (bank, out-of-fold, with the scan limit and pre-flight cost).
+
+| Value of a right answer | Right | Est. $ / 100 q (+ pre-flight) | Setups picked |
+|---|---|---|---|
+| $0.01 | 97/100 | est. $0.21 | L2 reasoning off 54, L3 reasoning off 43, L0 reasoning off 2, L1 reasoning off 1 |
+| $0.10 | 96/100 | est. $0.26 | L3 reasoning off 56, L2 reasoning off 35, L2 reasoning on 6, L3 reasoning on 2, L1 reasoning on 1 |
+| $1.00 | 97/100 | est. $0.36 | L3 reasoning off 41, L2 reasoning off 23, L2 reasoning on 19, L3 reasoning on 15, L1 reasoning on 2 |
+| $10.00 | 98/100 | est. $0.41 | L3 reasoning off 35, L2 reasoning on 27, L3 reasoning on 19, L2 reasoning off 17, L1 reasoning on 2 |
+
+### Scan limits
+
+All 960 logged runs (bank and unseen, every setup). "Over" = the run's SQL would scan more than the limit (BigQuery dry run). The draft columns check the pre-flight scan estimate (the draft SQL, one per question) against those runs: caught = both over; missed = only the real SQL over; false alarm = only the draft over.
+
+| Limit | Runs over | Right answers lost | MB not scanned | Questions blocked pre-flight | Draft caught | Draft missed | Draft false alarm |
+|---|---|---|---|---|---|---|---|
+| 100 MB | 219 | 101 | 38,090 | 36 | 156 | 63 | 132 |
+| 200 MB | 48 | 28 | 12,228 | 9 | 32 | 16 | 40 |
+| 300 MB | 13 | 6 | 4,339 | 3 | 8 | 5 | 16 |
+| 1.0 GB | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+The largest logged scan is 371 MB, so the 1.0 GB default never blocks on this data; it is a guard against a runaway query on a bigger warehouse.
+
+**The scan limit fails open when the dry run fails.** 62 of 960 logged runs ran SQL whose BigQuery dry run was rejected (the DuckDB SQL, translated to BigQuery, did not type-check, for example a TIMESTAMP literal compared with a DATETIME column). With no estimate the limit cannot check the query and lets it run; on BigQuery itself `maximum_bytes_billed` still caps every real query.
+
+### Limits
+
+- Replayed on logged runs: each setup ran once per question, so a router's outcome is that one run.
+- Run-time blocks keep the logged token cost (the answer call would not happen), a small over-count.
+- 100 bank and 20 unseen questions, one model, fake data; differences of a few right answers are within noise (see the McNemar p).
+<!-- router:end -->

@@ -29,6 +29,8 @@ Z95 = 1.959964
 DIFFICULTIES = ["easy", "medium", "hard", "vague"]
 DIFF_LABEL = {"vague": "vague (cannot_answer)"}
 PRE_START, PRE_END = "<!-- preflight:start -->", "<!-- preflight:end -->"
+ROUTER_START, ROUTER_END = "<!-- router:start -->", "<!-- router:end -->"
+KEEP_BLOCKS = ((PRE_START, PRE_END), (ROUTER_START, ROUTER_END))  # written by eval_preflight.py / eval_router.py
 FIGURES = ["cost_vs_accuracy.png", "accuracy_by_difficulty.png", "tokens_split.png"]
 
 
@@ -651,8 +653,9 @@ def analyze(db: Path, out_md: Path, fig_dir: Path, lock: Path, *, local_db: Path
     rel = fig_dir.relative_to(out_md.parent) if fig_dir.is_relative_to(out_md.parent) else fig_dir
     text = render_md(R, rel.as_posix())
     old = out_md.read_text(encoding="utf-8") if out_md.exists() else ""
-    if PRE_START in old and PRE_END in old:  # keep the pre-flight section written by scripts/eval_preflight.py
-        text = text.rstrip("\n") + "\n\n" + PRE_START + old.split(PRE_START, 1)[1].split(PRE_END, 1)[0] + PRE_END + "\n"
+    for start, end in KEEP_BLOCKS:  # keep the sections other scripts write, in this order
+        if start in old and end in old:
+            text = text.rstrip("\n") + "\n\n" + start + old.split(start, 1)[1].split(end, 1)[0] + end + "\n"
     out_md.write_text(text, encoding="utf-8")
     log(f"wrote {out_md} and {len(FIGURES)} charts in {fig_dir}: {R['n_runs']} runs, best value {R['best']['name']}")
     return True
