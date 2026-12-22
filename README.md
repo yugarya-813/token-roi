@@ -4,7 +4,7 @@ Know what an AI data query will cost, and whether it's worth it, before it runs.
 
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/react-19-149ECA?logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-247%20backend%20%2B%2019%20frontend%20passing-2EA043)
+![Tests](https://img.shields.io/badge/tests-265%20backend%20%2B%2019%20frontend%20passing-2EA043)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **Live site:** [VERCEL_URL](https://VERCEL_URL) · **Full results:** [docs/results.md](docs/results.md)
@@ -40,6 +40,11 @@ From 800 logged runs (100 questions x 8 setups, model `gemini-3.5-flash-lite`). 
   its chance-right predictions scored Brier 0.098, against 0.113 for per-setup averages (lower is
   better). L2 without reasoning still came out ahead there: 19/20 right for est. $0.14 per 100
   questions, against 18/20 for est. $0.49 for always L3 with reasoning.
+- **A per-question router does not pay off here.** Routing each question to the setup with the best
+  expected value (chance right x $1.00 - est. $) got 97/100 right for est. $0.36 per 100 questions,
+  including the pre-flight draft call. That beats always L3 with reasoning (94/100, est. $0.53;
+  the gap in right answers is within noise, p = 0.25), but always L2 without reasoning gets the same
+  97/100 for est. $0.13.
 
 ## Results
 
@@ -64,9 +69,11 @@ Avg tokens = input + output + thinking. Range = 95% Wilson interval, n = 100 per
 flowchart LR
     Q[Question] --> P[Pre-flight estimate<br/>tokens, est. $, chance right]
     P --> V[Worth-it verdict]
-    V --> A[Agent<br/>build context, write SQL]
+    V --> X[Router<br/>pick a setup, scan limit]
+    X --> A[Agent<br/>build context, write SQL]
     A --> G[SQL guard<br/>read-only SELECT]
-    G --> W[(Warehouse<br/>DuckDB / BigQuery)]
+    G --> S[Scan check<br/>free dry run]
+    S --> W[(Warehouse<br/>DuckDB / BigQuery)]
     W --> R[Answer]
     R --> M[Meter<br/>log tokens, bytes, est. $, right?]
     M -->|trains| P
@@ -81,6 +88,9 @@ flowchart LR
 - **Pre-flight estimate.** Before running, it predicts tokens, est. $ and chance right per setup,
   each with a range. It uses only what is known up front: question text, exact prompt token counts,
   and a cheap draft SQL with a free BigQuery dry run.
+- **Router and scan limit.** The router picks the setup with the highest expected value for what a
+  right answer is worth to you. A query whose free dry run says it would scan more than the limit
+  (default 1 GB) is not run.
 
 | Pre-flight check | Brier (chance right) | Output+thinking tokens: median error | Est. $: median error |
 |---|---:|---:|---:|
@@ -107,9 +117,13 @@ Brier score: 0 is perfect; always guessing the overall share right scores 0.215.
 | Pre-flight check | 5-fold cross-validation grouped by question, so a question's 8 setups are never split across training and test |
 | Unseen test | 20 new questions written after training (6 easy, 8 medium, 4 hard, 2 vague), run at all 8 setups: 160 runs. Gold answers from SQL on DuckDB; 17 re-run on BigQuery and agreed (1 over the scan cap, 2 vague with no SQL) |
 
-A router that picks the cheapest setup predicted to be at least 90% right was also tested on
-held-out folds and on the unseen questions. It does not beat always using L2 without reasoning:
-same right answers both times (97/100 and 19/20) at +23% and +14% est. cost.
+| Router test | Each policy replayed on the logged run of the setup it picks: bank questions with out-of-fold predictions, unseen questions with the saved model. 0 extra LLM calls. Results: [docs/results.md](docs/results.md#router-and-scan-limit-phase-8) |
+
+Neither router beats always using L2 without reasoning. The value router and the Phase 7
+threshold router both match its right answers on the bank (97/100) and cost more: est. $0.36 and
+est. $0.24 per 100 questions, including the pre-flight draft call, against est. $0.13. The
+largest logged scan is 371 MB, so the 1 GB scan limit never blocked a query; 62 of 960 runs had
+SQL whose dry run failed, and the limit cannot check those.
 
 ## Tech stack
 
@@ -147,7 +161,9 @@ cd frontend && npm ci && npm run dev
 ```
 
 Other commands: `python scripts/run_grid.py --resume` (all questions x all setups),
-`python -m preflight.estimate "your question"` (a pre-flight quote), `pytest -q` (tests).
+`python -m preflight.estimate "your question"` (a pre-flight quote),
+`python -m router.run "your question" --run` (quote, router pick, scan check, then run it),
+`pytest -q` (tests).
 
 ## Project structure
 
@@ -159,7 +175,8 @@ questions/   question bank, unseen questions, grading, gold-answer check
 meter/       run log and prices
 roi/         worth-it verdict
 preflight/   pre-flight estimator and trained model
-scripts/     grid runner, analysis, pre-flight evaluation, dashboard export
+router/      router (value rule, scan limit) and its CLI
+scripts/     grid runner, analysis, pre-flight and router evaluation, dashboard export
 frontend/    React site
 docs/        results, charts, dev log
 tests/       backend tests
@@ -176,7 +193,6 @@ tests/       backend tests
 
 ## Roadmap
 
-- Router with a data-scan limit, compared with always L3
 - Safety tests: SQL guard and prompt injection
 - API and the Ask, Results, Analysis and Settings screens
 
