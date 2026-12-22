@@ -24,7 +24,9 @@ frontend/dist/
 CLAUDE.local.md
 
 # frontend data export (derived from logs; rebuild with scripts/export_dashboard.py)
-frontend/public/data/
+# summary.json is committed so Vercel can serve it; anything else in this folder stays local
+frontend/public/data/*
+!frontend/public/data/summary.json
 frontend/test-results/
 frontend/playwright-report/
 *.tsbuildinfo
