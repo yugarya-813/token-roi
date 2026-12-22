@@ -119,18 +119,23 @@ class BigQueryEngine:
 
 
 class BigQueryDryRun:
-    """bytes_estimated for DuckDB-dialect SQL: transpile to BigQuery, then a free dry run (cached)."""
+    """bytes_estimated for DuckDB-dialect SQL: translate to BigQuery, then a free dry run (cached).
+    translate=True (default): warehouse/translate.py, which fixes the TIMESTAMP / date errors of plain sqlglot.
+    translate=False: plain sqlglot, as when the pre-flight model was trained (Phase 6-7). Its draft-SQL
+    features (dry run failed, MB scanned) keep that translation so the saved model sees what it learned from."""
 
-    def __init__(self, runner=None):
+    def __init__(self, runner=None, translate: bool = True):
         if runner is None:
             from warehouse.bq import BigQueryRunner
             runner = BigQueryRunner()
-        self.bq = runner
+        self.bq, self.translate = runner, translate
 
     def __call__(self, sql: str) -> int:
+        if self.translate:
+            from warehouse.translate import duckdb_to_bigquery
+            return self.bq.dry_run(duckdb_to_bigquery(sql))
         import sqlglot
-        bq_sql = sqlglot.transpile(sql, read="duckdb", write="bigquery")[0]
-        return self.bq.dry_run(bq_sql)
+        return self.bq.dry_run(sqlglot.transpile(sql, read="duckdb", write="bigquery")[0])
 
 
 # ---------------------------------------------------------------- one run
@@ -146,14 +151,24 @@ def _scan_estimate(sql: str, engine, dry_run) -> tuple[int | None, str | None]:
         return None, f"{type(e).__name__}: {str(e).splitlines()[0][:300]}"
 
 
+def _unchecked_reason(dry_run_error: str | None) -> str:
+    if not dry_run_error or dry_run_error.startswith("no dry run"):
+        return "no dry run available"
+    msg = dry_run_error.split("prettyPrint=false:")[-1].strip()
+    msg = re.sub(r"^[A-Za-z_]\w*(Error|Exception|Request): ", "", msg)  # drop "RuntimeError: " etc.
+    return f"BigQuery dry run failed: {msg.splitlines()[0][:200]}"
+
+
 def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = None,
                  reasoning: bool = False, cfg: dict | None = None, today: dt.date | None = None,
-                 dry_run=None, max_scan_bytes: int | None = None) -> dict:
+                 dry_run=None, max_scan_bytes: int | None = None, block_unchecked: bool = False) -> dict:
     """dry_run: optional callable(sql) -> bytes; used for bytes_estimated when the engine has none.
     Its failure never fails the run (bytes_estimated NULL, reason in dry_run_error).
     max_scan_bytes: scan limit (router). Before the query runs, a free dry run (the BigQuery engine's own,
     else dry_run) estimates the scan; over the limit the query is not run, the error starts with
-    "ScanTooLarge" and the run is graded wrong. No estimate (no dry run, or it failed) never blocks."""
+    "ScanTooLarge" and the run is graded wrong.
+    block_unchecked: with a scan limit set and no estimate (no dry run, or it failed), the query is not run
+    either (error starts with "ScanUnchecked"). Off, such a query runs (fails open)."""
     cfg = cfg or load_config()
     max_retries = int(cfg["agent"]["max_sql_retries"])
     max_rows = int(cfg["agent"]["result_rows_to_llm"])
@@ -184,6 +199,11 @@ def run_question(q: dict, level: str, *, llm: LLM, engine, model: str | None = N
                 if scan_est is not None and scan_est > max_scan_bytes:
                     scan_blocked = True
                     error = f"ScanTooLarge: dry run says {scan_est:,} bytes > limit {max_scan_bytes:,}; not run"
+                    break
+                if scan_est is None and block_unchecked:
+                    scan_blocked = True
+                    error = (f"ScanUnchecked: the scan of this query could not be checked "
+                             f"({_unchecked_reason(dry_run_error)}); not run because the scan limit is on")
                     break
             t0 = time.perf_counter()
             try:

@@ -87,10 +87,11 @@ def main(argv: list[str] | None = None) -> int:
     llm = LLM(cfg)
     qd = qrow or {"id": "adhoc", "question": text, "difficulty": "", "answer_type": None, "gold_answer": None}
     row = run_question(qd, pick["level"], llm=llm, engine=DuckDBEngine(), reasoning=pick["reasoning"], cfg=cfg,
-                       dry_run=BigQueryDryRun(), max_scan_bytes=limit)
+                       dry_run=BigQueryDryRun(), max_scan_bytes=limit,
+                       block_unchecked=rc.get("on_unchecked_scan", "block") == "block")
     tot = row["input_tokens"] + row["output_tokens"] + row["thinking_tokens"]
     graded = {True: "RIGHT", False: "wrong", None: "not graded (no stored answer)"}[row["correct"]]
-    print(f"Ran {pick['name']}: {graded}; answer {row['answer'][:80]}")
+    print(f"Ran {pick['name']}: {graded}; answer {str(row['answer'])[:80]}")
     print(f"  actual: {tot:,} tokens, est. {fmt_usd(row['est_cost_usd'])}, {row['llm_calls']} calls"
           + (f", scan {row['bytes_estimated'] / 1e6:,.0f} MB" if row["bytes_estimated"] is not None else ""))
     print(f"  predicted: {pick['total_tokens']:,} tokens, est. {fmt_usd(pick['est_usd'][0])} "

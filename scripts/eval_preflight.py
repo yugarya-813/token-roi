@@ -262,7 +262,7 @@ def run(cfg=None, *, bank_path=None, unseen_path=None, db=None, out_md=None, fig
     count = count or llm.count_tokens
     if dry_run is None:
         from agent.run import BigQueryDryRun
-        dry_run = BigQueryDryRun()
+        dry_run = BigQueryDryRun(translate=False)  # draft features as the model was trained
 
     # prompt tokens: exact from the cache for the bank; base + count + offset for unseen questions
     exact = {(qid, lv): cached_prompt_tokens(t, lv, cfg=cfg, cache_dir=llm.cache_dir) for qid, t in qs.items()

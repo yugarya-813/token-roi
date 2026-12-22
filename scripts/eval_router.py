@@ -9,8 +9,11 @@
    threshold router, the value router (config router.rule), the value router + scan limit, and an oracle
    (cheapest setup that was actually right; an upper bound no real router can reach).
 3. Sweeps: value of a right answer, and scan limits (with how well the draft SQL predicts a block).
+4. Scan check (Phase 9): logged runs whose BigQuery dry run failed are dry-run again with the fixed
+   DuckDB -> BigQuery translation (warehouse/translate.py; free, cached). The ones that still fail cannot be
+   checked, and with config router.on_unchecked_scan: block the replay does not run them.
 Writes the "Router" section of docs/results.md (between router markers) and docs/figures/router.png.
-Uses only caches: prompt token counts, draft SQL and dry runs were all made in Phases 6-7.
+LLM calls: none (prompt token counts and draft SQL come from the Phase 6-7 caches).
 Dollar figures are ESTIMATES (tokens x public paid price; scan $ x BigQuery on-demand price).
 """
 from __future__ import annotations
@@ -41,11 +44,51 @@ ACTUAL = ["correct", "out_think", "input_total", "calls", "est_usd"]
 
 # ---------------------------------------------------------------- predictions (caches only)
 
+def recheck_scans(db: Path, model: str, dry_run) -> pd.DataFrame:
+    """Logged runs whose SQL ran but whose dry run failed: dry run again with dry_run (the fixed translation).
+    -> question_id, level, reasoning, old_error, recheck_bytes (None = still fails), recheck_error, correct."""
+    import duckdb
+    from agent import context as ctx
+    cols = ["question_id", "level", "reasoning", "old_error", "recheck_bytes", "recheck_error", "correct"]
+    if not Path(db).exists():
+        return pd.DataFrame(columns=cols)
+    with duckdb.connect(str(db), read_only=True) as con:
+        rows = con.execute("""SELECT question_id, context_level, reasoning, dry_run_error, sql, correct FROM (
+            SELECT * FROM runs WHERE model = ? AND target = 'duckdb' AND prompt_version = ?
+            QUALIFY ROW_NUMBER() OVER (PARTITION BY question_id, context_level, reasoning
+                                       ORDER BY created_at DESC) = 1)
+            WHERE dry_run_error IS NOT NULL""", [model, ctx.PROMPT_VERSION]).fetchall()
+    out = []
+    for qid, lv, rs, err, sql, ok in rows:
+        try:
+            b, e = int(dry_run(sql)), None
+        except Exception as ex:  # noqa: BLE001
+            b, e = None, str(ex).split("prettyPrint=false:")[-1].strip().splitlines()[0][:200]
+        out.append([qid, lv, bool(rs), err, b, e, int(bool(ok))])
+    return pd.DataFrame(out, columns=cols)
+
+
+def error_kind(err: str) -> str:
+    """Short label for a BigQuery dry-run error (for the results table)."""
+    import re
+    m = re.search(r"argument types: ([A-Z0-9]+), ([A-Z0-9]+)", err or "")
+    if m:
+        pair = sorted({m.group(1), m.group(2)})
+        return " vs ".join(pair) if len(pair) == 2 else pair[0]
+    for k, label in (("FORMAT_DATE", "FORMAT_DATE arguments (strftime)"), ("date_part", "date_part not found"),
+                     ("Correlated subqueries", "correlated subquery")):
+        if k in (err or ""):
+            return label
+    return "other"
+
+
 def predictions(cfg: dict, *, db=None, model_path=None, bank_path=None, unseen_path=None, llm=None,
-                dry_run=None, log=print) -> tuple[pd.DataFrame, pd.DataFrame | None, dict]:
+                dry_run=None, scan_dry_run=None, log=print) -> tuple[pd.DataFrame, pd.DataFrame | None, dict]:
     """(bank out-of-fold predictions, unseen predictions or None, saved model). Each row: one question x setup
     with p, est_usd (predicted, per question) and actual_* from the logged run, actual_bytes (dry run of the
-    run's SQL) and draft_bytes (dry run of the question's draft SQL)."""
+    run's SQL; for runs whose dry run failed, the re-check with the fixed translation), unchecked (the run's
+    scan still cannot be checked) and draft_bytes (dry run of the question's draft SQL).
+    dry_run: draft-SQL features (old translation, as the model was trained); scan_dry_run: the re-check."""
     from agent.llm import LLM
     from preflight.draft import make_draft
     from preflight.tokens import PromptTokens, cached_prompt_tokens
@@ -60,7 +103,7 @@ def predictions(cfg: dict, *, db=None, model_path=None, bank_path=None, unseen_p
     llm = llm or LLM(cfg, log=lambda *a: None)
     if dry_run is None:
         from agent.run import BigQueryDryRun
-        dry_run = BigQueryDryRun()
+        dry_run = BigQueryDryRun(translate=False)  # draft features as the pre-flight model was trained
     pt = PromptTokens(llm.count_tokens, offset=fitted.get("offset"))
     pt._base.update({k: int(v) for k, v in (fitted.get("base_tokens") or {}).items()})
 
@@ -81,6 +124,15 @@ def predictions(cfg: dict, *, db=None, model_path=None, bank_path=None, unseen_p
         log(f"unseen grid incomplete ({len(urun)} runs); unseen policies skipped")
     extra = runs[["question_id", "level", "reasoning", "bytes_estimated"]].rename(
         columns={"bytes_estimated": "actual_bytes"})
+    if scan_dry_run is None:
+        from agent.run import BigQueryDryRun
+        scan_dry_run = BigQueryDryRun()
+    rc = recheck_scans(Path(db or resolve("logs/runs.duckdb")), name, scan_dry_run)
+    extra = extra.merge(rc[["question_id", "level", "reasoning", "recheck_bytes"]].assign(unchecked=lambda d:
+                        d["recheck_bytes"].isna()), on=["question_id", "level", "reasoning"], how="left")
+    extra["actual_bytes"] = extra["actual_bytes"].fillna(extra["recheck_bytes"])
+    extra["unchecked"] = extra["unchecked"].fillna(False).astype(bool)
+    extra = extra.drop(columns="recheck_bytes")
     dbytes = pd.DataFrame([{"question_id": k, "draft_bytes": (d or {}).get("bytes")} for k, d in drafts.items()])
 
     def attach(p):
@@ -90,6 +142,7 @@ def predictions(cfg: dict, *, db=None, model_path=None, bank_path=None, unseen_p
             dbytes, on="question_id", how="left")
         assert len(out) == len(p), "one logged run per question x setup expected"
         return out
+    fitted = {**fitted, "_recheck": rc}
     return attach(bpred), attach(upred), fitted
 
 
@@ -108,16 +161,18 @@ def _routed(pred: pd.DataFrame, *, rule: str, value: float, threshold: float) ->
     return pd.DataFrame(picks).reset_index(drop=True)
 
 
-def apply_scan_limit(picked: pd.DataFrame, limit: int | None) -> pd.DataFrame:
+def apply_scan_limit(picked: pd.DataFrame, limit: int | None, block_unchecked: bool = True) -> pd.DataFrame:
     """Pre-flight block: the draft SQL's dry run is over the limit -> the question is not run (no answer, no
-    run cost). Run-time block: the real SQL's dry run is over the limit -> the query is not run (graded wrong;
-    its token cost is kept, a slight over-count, since the answer call would not happen)."""
+    run cost). Run-time block: the real SQL's dry run is over the limit, or (block_unchecked) its scan could not
+    be checked -> the query is not run (graded wrong; its token cost is kept, a slight over-count, since the
+    answer call would not happen)."""
     f = picked.copy()
     f["blocked"] = ""
     if limit is None:
         return f
+    unchecked = f["unchecked"].fillna(False).astype(bool) if "unchecked" in f else pd.Series(False, index=f.index)
     pre = f["draft_bytes"].fillna(0) > limit
-    run = ~pre & (f["actual_bytes"].fillna(0) > limit)
+    run = ~pre & ((f["actual_bytes"].fillna(0) > limit) | (unchecked & block_unchecked))
     f.loc[pre, "blocked"] = "pre-flight"
     f.loc[run, "blocked"] = "run time"
     f.loc[pre | run, "actual_correct"] = 0
@@ -355,11 +410,7 @@ def render(R: dict) -> str:
                    for s in sc]), "",
           f"The largest logged scan is {fmt_bytes(R['max_scan'])}, so the {fmt_bytes(R['limit'])} default never blocks "
           "on this data; it is a guard against a runaway query on a bigger warehouse.", "",
-          *([f"**The scan limit fails open when the dry run fails.** {R['dry_fail'][0]} of {R['dry_fail'][1]} logged "
-             "runs ran SQL whose BigQuery dry run was rejected (the DuckDB SQL, translated to BigQuery, did not type-check, "
-             "for example a TIMESTAMP literal compared with a DATETIME column). With no estimate the limit cannot check "
-             "the query and lets it run; on BigQuery itself `maximum_bytes_billed` still caps every real query.", ""]
-            if R.get("dry_fail") and R["dry_fail"][0] else []),
+          *scan_check_lines(R),
           "### Limits", "",
           "- Replayed on logged runs: each setup ran once per question, so a router's outcome is that one run.",
           "- Run-time blocks keep the logged token cost (the answer call would not happen), a small over-count.",
@@ -367,6 +418,56 @@ def render(R: dict) -> str:
           "noise (see the McNemar p).",
           END]
     return "\n".join(L)
+
+
+def recheck_summary(rc: pd.DataFrame) -> dict:
+    if rc is None or not len(rc):
+        return {"before": 0, "fixed": 0, "still": 0, "right_still": 0, "kinds": []}
+    rc = rc.assign(kind=rc["old_error"].map(error_kind), ok=rc["recheck_bytes"].notna())
+    kinds = [{"kind": k, "before": int(len(g)), "fixed": int(g["ok"].sum()), "still": int((~g["ok"]).sum())}
+             for k, g in rc.groupby("kind")]
+    kinds.sort(key=lambda d: (-d["before"], d["kind"]))
+    still = rc[~rc["ok"]]
+    return {"before": int(len(rc)), "fixed": int(rc["ok"].sum()), "still": int(len(still)),
+            "right_still": int(still["correct"].sum()),
+            "still_errors": sorted(set(still["recheck_error"].map(error_kind))), "kinds": kinds}
+
+
+def scan_check_lines(R: dict) -> list[str]:
+    s, df = R.get("recheck"), R.get("dry_fail")
+    if not s or not s["before"]:
+        return []
+    total = df[1] if df else None
+    of = f" of {total}" if total else ""
+    lines = ["### Scan check when the dry run fails (Phase 9)", "",
+             f"Before Phase 9 the scan limit failed open: {s['before']}{of} logged runs ran SQL whose BigQuery dry run "
+             "was rejected, so the limit could not check them and let them run. The cause was the DuckDB -> BigQuery "
+             "translation (plain sqlglot), not the queries. `warehouse/translate.py` now fixes the common cases, and a "
+             "query whose scan still cannot be checked is not run (`config.yaml` `router.on_unchecked_scan: block`). "
+             "The same logged SQL, dry-run again with the fixed translation:", "",
+             *_table(["Dry-run error before", "Runs", "Now checked", "Still fails"],
+                     [[k["kind"], str(k["before"]), str(k["fixed"]), str(k["still"])] for k in s["kinds"]]
+                     + [["**All**", f"**{s['before']}**", f"**{s['fixed']}**", f"**{s['still']}**"]]), ""]
+    if s["still"]:
+        one = s["still"] == 1
+        lines += [f"{s['still']} run{'' if one else 's'} still cannot be checked "
+                  f"({', '.join(s['still_errors'])}: BigQuery itself does not support the query, so no translation "
+                  f"fixes it). With the scan limit on, {'it is' if one else 'they are'} not run. "
+                  + (("It gave a right answer when it ran" if s["right_still"] else "It was wrong anyway when it ran")
+                     if one else f"{s['right_still']} of them gave a right answer when they ran")
+                  + ": that is the cost of failing closed."]
+        hit = [(lab, p) for lab, key in (("bank", "bank"), ("unseen", "unseen")) for p in (R.get(key) or [])
+               if "scan limit" in p["policy"] and p["blocked"].get("run time")]
+        for lab, p in hit:
+            k = p["blocked"]["run time"]
+            lines[-1] += (f" The value router picks such a run for {k} {lab} question{'s' if k != 1 else ''}, so the "
+                          f"\"+ scan limit\" row above has {p['right']}/{p['n']} where the plain value router has "
+                          f"{next(q['right'] for q in R[lab] if q['policy'].startswith('Value router') and 'scan' not in q['policy'])}"
+                          f"/{p['n']}.")
+        lines += [""]
+    lines += ["The pre-flight model keeps the old translation for its draft-SQL features, because it was trained "
+              "on them; only the scan check uses the new one.", ""]
+    return lines
 
 
 def write_section(md_path: Path, section: str) -> None:
@@ -398,7 +499,7 @@ def evaluate(bank_pred: pd.DataFrame, unseen_pred: pd.DataFrame | None, *, value
 
 
 def dry_run_failures(db: Path, model: str) -> tuple[int, int] | None:
-    """(runs whose SQL ran but whose BigQuery dry run failed, all runs): the scan limit cannot check those."""
+    """(runs whose SQL ran but whose logged BigQuery dry run failed, all runs)."""
     import duckdb
     from agent import context as ctx
     if not db.exists():
@@ -422,6 +523,7 @@ def run(cfg=None, *, out_md=None, fig=None, preds=None, log=print, **kw) -> dict
     R["date"] = dt.date.today().isoformat()
     R["dry_fail"] = dry_run_failures(Path(kw.get("db") or resolve("logs/runs.duckdb")),
                                      cfg["models"][cfg["grid"]["model"]])
+    R["recheck"] = recheck_summary(fitted.get("_recheck"))
     chart({"bank (out-of-fold)": R["bank"], **({"unseen": R["unseen"]} if R["unseen"] else {})},
           Path(fig or resolve("docs/figures/router.png")))
     write_section(Path(out_md or resolve("docs/results.md")), render(R))

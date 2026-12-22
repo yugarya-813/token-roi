@@ -31,7 +31,8 @@ def scan_check(n_bytes: int | None, limit: int | None, *, source: str = "this qu
         return {"blocked": False, "reason": "No scan limit set."}
     if n_bytes is None:
         return {"blocked": False, "reason": f"No scan estimate for {source}; the {fmt_bytes(limit)} limit "
-                                            f"is checked again on the real SQL before it runs."}
+                                            f"is checked on the real SQL before it runs, and a query whose "
+                                            f"scan cannot be checked is not run."}
     if n_bytes > limit:
         return {"blocked": True, "reason": f"Blocked: {source} would scan about {fmt_bytes(n_bytes)}, over your "
                                            f"{fmt_bytes(limit)} limit."}

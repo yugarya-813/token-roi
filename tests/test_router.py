@@ -143,7 +143,7 @@ def test_scan_under_the_limit_runs_normally(engine):
     assert row["bytes_estimated"] == 40_000_000
 
 
-def test_failed_dry_run_does_not_block(engine):
+def test_failed_dry_run_does_not_block_when_allowed(engine):
     q = _q(engine)
 
     def broken(sql):
@@ -151,6 +151,28 @@ def test_failed_dry_run_does_not_block(engine):
     llm = FakeLLM([f"```sql\n{SQL}\n```", f'{{"answer": {q["gold_answer"]}}}'])
     row = run_question(q, "L2", llm=llm, engine=engine, cfg=CFG, dry_run=broken, max_scan_bytes=1)
     assert row["correct"] is True and row["bytes_estimated"] is None and "no network" in row["dry_run_error"]
+
+
+@pytest.mark.parametrize("dry_run, words", [
+    (lambda sql: (_ for _ in ()).throw(RuntimeError("Correlated subqueries are not supported")),
+     "BigQuery dry run failed: Correlated subqueries are not supported"),
+    (None, "no dry run available"),
+])
+def test_unchecked_scan_is_blocked_by_default(engine, dry_run, words):
+    q, eng = _q(engine), CountingEngine(engine)
+    llm = FakeLLM([f"```sql\n{SQL}\n```"])
+    row = run_question(q, "L2", llm=llm, engine=eng, cfg=CFG, dry_run=dry_run, max_scan_bytes=1_000_000_000,
+                       block_unchecked=True)
+    assert eng.calls == 0 and row["correct"] is False and row["sql_retries"] == 0
+    assert row["error"].startswith("ScanUnchecked") and words in row["error"]
+    assert "not run because the scan limit is on" in row["error"]
+
+
+def test_no_scan_limit_never_blocks_unchecked(engine):
+    q, eng = _q(engine), CountingEngine(engine)
+    llm = FakeLLM([f"```sql\n{SQL}\n```", f'{{"answer": {q["gold_answer"]}}}'])
+    row = run_question(q, "L2", llm=llm, engine=eng, cfg=CFG, dry_run=None, block_unchecked=True)
+    assert eng.calls == 1 and row["correct"] is True
 
 
 def test_adhoc_question_is_not_graded(engine):
@@ -207,3 +229,32 @@ def test_scan_limit_blocks_preflight_and_at_run_time():
     assert g["actual_correct"].tolist() == [0, 0] and g["actual_est_usd"].tolist() == [0.0, 0.001]
     s = scan_sweep(f, [200_000_000])[0]
     assert (s["over"], s["right_lost"], s["caught"], s["missed"], s["false_alarm"]) == (1, 1, 0, 1, 1)
+
+
+def test_unchecked_scan_is_blocked_in_the_replay():
+    from scripts.eval_router import apply_scan_limit
+    f = pd.DataFrame([{"question_id": "Q1", "level": "L2", "reasoning": False, "actual_correct": 1,
+                       "actual_est_usd": 0.001, "actual_bytes": None, "draft_bytes": None, "unchecked": True},
+                      {"question_id": "Q2", "level": "L2", "reasoning": False, "actual_correct": 1,
+                       "actual_est_usd": 0.001, "actual_bytes": 5e6, "draft_bytes": None, "unchecked": False}])
+    assert apply_scan_limit(f, 1_000_000_000)["blocked"].tolist() == ["run time", ""]
+    assert apply_scan_limit(f, 1_000_000_000, block_unchecked=False)["blocked"].tolist() == ["", ""]
+    assert apply_scan_limit(f, None)["blocked"].tolist() == ["", ""]     # no limit, no scan check
+
+
+def test_recheck_summary_and_scan_check_lines():
+    from scripts.eval_router import error_kind, recheck_summary, scan_check_lines
+    bad = "400 POST https://x/jobs?prettyPrint=false: No matching signature for operator >= for argument types: "
+    rc = pd.DataFrame([
+        {"old_error": bad + "TIMESTAMP, DATETIME. Signature", "recheck_bytes": 10e6, "recheck_error": None, "correct": 1},
+        {"old_error": bad + "DATETIME, TIMESTAMP. Signature", "recheck_bytes": 20e6, "recheck_error": None, "correct": 0},
+        {"old_error": "Correlated subqueries that reference other tables are not supported", "recheck_bytes": None,
+         "recheck_error": "Correlated subqueries that reference other tables are not supported", "correct": 1},
+    ])
+    assert error_kind(bad + "TIMESTAMP, DATETIME.") == "DATETIME vs TIMESTAMP"
+    s = recheck_summary(rc)
+    assert (s["before"], s["fixed"], s["still"], s["right_still"]) == (3, 2, 1, 1)
+    assert s["kinds"][0] == {"kind": "DATETIME vs TIMESTAMP", "before": 2, "fixed": 2, "still": 0}
+    text = "\n".join(scan_check_lines({"recheck": s, "dry_fail": (3, 960)}))
+    assert "3 of 960 logged runs" in text and "| **All** | **3** | **2** | **1** |" in text
+    assert "correlated subquery" in text and "With the scan limit on, it is not run." in text

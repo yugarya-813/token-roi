@@ -48,6 +48,7 @@ router:                         # router/policy.py
   rule: value                   # value = max(chance right x value_of_right_answer - est. $); threshold = Phase 7 rule
   threshold: 0.9                # used by rule: threshold
   max_scan_bytes: 1000000000    # 1 GB: a query whose dry run says more is not run (safety net)
+  on_unchecked_scan: block      # block = a query whose dry run fails is not run either (fail closed); allow = run it
 
 agent:
   max_sql_retries: 2            # SQL regenerations after a guard rejection or query error

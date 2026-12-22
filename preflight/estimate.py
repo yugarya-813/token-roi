@@ -34,7 +34,7 @@ def quote(question: str, *, count=None, draft=None, fitted: dict | None = None, 
         if draft is None and fitted["design"]["use_draft"]:
             from agent.run import BigQueryDryRun
             from preflight.draft import make_draft
-            dry = BigQueryDryRun()
+            dry = BigQueryDryRun(translate=False)  # the translation the model was trained with
             draft = lambda q: make_draft(q, llm, dry)  # noqa: E731
     from preflight.tokens import PromptTokens
     pt = PromptTokens(count, offset=fitted.get("offset"))
