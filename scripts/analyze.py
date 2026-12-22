@@ -30,7 +30,9 @@ DIFFICULTIES = ["easy", "medium", "hard", "vague"]
 DIFF_LABEL = {"vague": "vague (cannot_answer)"}
 PRE_START, PRE_END = "<!-- preflight:start -->", "<!-- preflight:end -->"
 ROUTER_START, ROUTER_END = "<!-- router:start -->", "<!-- router:end -->"
-KEEP_BLOCKS = ((PRE_START, PRE_END), (ROUTER_START, ROUTER_END))  # written by eval_preflight.py / eval_router.py
+SAFETY_START, SAFETY_END = "<!-- safety:start -->", "<!-- safety:end -->"
+KEEP_BLOCKS = ((PRE_START, PRE_END), (ROUTER_START, ROUTER_END),  # written by eval_preflight.py / eval_router.py
+               (SAFETY_START, SAFETY_END))                         # and scripts/redteam.py
 FIGURES = ["cost_vs_accuracy.png", "accuracy_by_difficulty.png", "tokens_split.png"]
 
 

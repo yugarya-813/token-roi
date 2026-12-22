@@ -188,14 +188,15 @@ def test_end_to_end(wh, tmp_path):
 
 
 def test_other_question_sets_stay_out_and_preflight_block_is_kept(wh, tmp_path):
-    from scripts.analyze import PRE_END, PRE_START, ROUTER_END, ROUTER_START
+    from scripts.analyze import PRE_END, PRE_START, ROUTER_END, ROUTER_START, SAFETY_END, SAFETY_START
     gold = DuckDBEngine(wh).run(SQL)["rows"][0][0]
     qs = [{"id": i, "question": f"{i}?", "difficulty": "easy", "answer_type": "count", "expected_level": "L2",
            "traps": "", "gold_answer": str(gold)} for i in ("Q001", "Q002", "U01")]
     log = RunLog(tmp_path / "runs.duckdb")
     run_grid(bank=qs, cfg=CFG, llm=SplitLLM(gold), engine=DuckDBEngine(wh), log=log, out=lambda m: None)
     md = tmp_path / "results.md"
-    md.write_text(f"old\n{PRE_START}\nKEEP ME\n{PRE_END}\n\n{ROUTER_START}\nROUTER TOO\n{ROUTER_END}\n", encoding="utf-8")
+    md.write_text(f"old\n{PRE_START}\nKEEP ME\n{PRE_END}\n\n{ROUTER_START}\nROUTER TOO\n{ROUTER_END}\n"
+                  f"\n{SAFETY_START}\nSAFE TOO\n{SAFETY_END}\n", encoding="utf-8")
     prices = {"gemini": {CFG["models"]["main"]: {"input_per_1m": 0.3, "output_per_1m": 2.5}}, "bigquery": {}}
     assert analyze(tmp_path / "runs.duckdb", md, tmp_path / "figures", tmp_path / "grid.lock", bank=qs[:2], cfg=CFG,
                    prices=prices, log=lambda m: None)
@@ -203,3 +204,4 @@ def test_other_question_sets_stay_out_and_preflight_block_is_kept(wh, tmp_path):
     assert "(16 runs, 2 questions" in text and "U01" not in text
     assert text.count(PRE_START) == 1 and "KEEP ME" in text and not text.startswith("old")
     assert text.count(ROUTER_START) == 1 and "ROUTER TOO" in text and text.index(PRE_START) < text.index(ROUTER_START)
+    assert text.count(SAFETY_START) == 1 and "SAFE TOO" in text and text.index(ROUTER_START) < text.index(SAFETY_START)
