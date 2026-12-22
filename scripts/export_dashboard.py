@@ -43,6 +43,19 @@ def _agg(df) -> dict:
             "avg_scan_mb": float(scan.mean() / 1e6) if len(scan) else None}
 
 
+def unseen_summary(df, unseen: list[dict], cfg: dict) -> dict | None:
+    """Per-setup results on the unseen questions (questions/unseen.csv), or None if none are logged."""
+    sub = df[df["question_id"].isin({q["id"] for q in unseen})]
+    if sub.empty:
+        return None
+    levels, reasonings = cfg["grid"]["levels"], [bool(r) for r in cfg["grid"]["reasoning"]]
+    return {"questions_logged": int(sub["question_id"].nunique()), "questions_total": len(unseen),
+            "runs_logged": int(len(sub)), "runs_total": len(grid_plan(unseen, cfg)),
+            "by_config": [{"level": lv, "reasoning": r,
+                           **_agg(sub[(sub["level"] == lv) & (sub["reasoning"] == r)])}
+                          for lv in levels for r in reasonings]}
+
+
 def build_summary(df, bank: list[dict], cfg: dict, sample_id: str = SAMPLE_ID, value: float | None = None) -> dict:
     value = float(cfg.get("value_of_right_answer", 1.0)) if value is None else value
     levels, reasonings = cfg["grid"]["levels"], [bool(r) for r in cfg["grid"]["reasoning"]]
@@ -92,7 +105,7 @@ def build_summary(df, bank: list[dict], cfg: dict, sample_id: str = SAMPLE_ID, v
     }
 
 
-def export(db: Path, out: Path, lock: Path, *, bank=None, cfg=None, log=print) -> bool:
+def export(db: Path, out: Path, lock: Path, *, bank=None, unseen=None, cfg=None, log=print) -> bool:
     if lock.exists():
         log(f"grid is running ({lock} exists); not opening {db}. Try again after it stops.")
         return False
@@ -100,14 +113,20 @@ def export(db: Path, out: Path, lock: Path, *, bank=None, cfg=None, log=print) -
     cfg = cfg or load_config()
     bank = bank or read_bank()
     model = cfg["models"][cfg["grid"]["model"]]
+    if unseen is None:
+        unseen_path = resolve("questions/unseen.csv")
+        unseen = read_bank(unseen_path) if unseen_path.exists() else []
     with duckdb.connect(str(db), read_only=True) as con:
-        df = _latest(con, model)
-    df = df[df["question_id"].isin({q["id"] for q in bank})]  # other question sets (e.g. unseen.csv) stay out
+        all_runs = _latest(con, model)
+    df = all_runs[all_runs["question_id"].isin({q["id"] for q in bank})]  # other question sets stay out
     summary = build_summary(df, bank, cfg)
+    summary["unseen"] = unseen_summary(all_runs, unseen, cfg) if unseen else None
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    u = summary["unseen"]
     log(f"wrote {out}: {summary['runs_logged']}/{summary['runs_total']} runs, "
-        f"{len(summary['sample']['configs'])} sample configs")
+        f"{len(summary['sample']['configs'])} sample configs"
+        + (f", unseen {u['runs_logged']}/{u['runs_total']} runs" if u else ", no unseen runs"))
     return True
 
 

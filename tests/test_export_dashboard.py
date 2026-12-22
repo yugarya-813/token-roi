@@ -64,8 +64,14 @@ def test_export_shape(engine, tmp_path):
     log = RunLog(tmp_path / "runs.duckdb")
     run_grid(bank=bank, cfg=CFG, llm=LevelLLM(gold), engine=engine, log=log, out=lambda m: None)
     out = tmp_path / "data" / "summary.json"
-    assert export(tmp_path / "runs.duckdb", out, tmp_path / "grid.lock", bank=bank, cfg=CFG, log=lambda m: None)
+    unseen = [{"id": "U01", "question": "New?", "difficulty": "easy", "answer_type": "count", "gold_answer": str(gold)}]
+    run_grid(bank=unseen, cfg=CFG, llm=LevelLLM(gold), engine=engine, log=log, out=lambda m: None)
+    assert export(tmp_path / "runs.duckdb", out, tmp_path / "grid.lock", bank=bank, unseen=unseen, cfg=CFG,
+                  log=lambda m: None)
     s = json.loads(out.read_text())
+    u = s["unseen"]  # unseen runs are reported on their own and never mixed into the bank numbers
+    assert u["runs_logged"] == 8 and u["runs_total"] == 8 and u["questions_total"] == 1
+    assert {(c["level"], c["right"]) for c in u["by_config"]} == {("L0", 0), ("L1", 0), ("L2", 1), ("L3", 1)}
     assert s["runs_logged"] == 16 and s["runs_total"] == 16 and "estimates" in s["estimate_note"]
     assert len(s["by_config"]) == 8 and {c["level"] for c in s["by_config"]} == {"L0", "L1", "L2", "L3"}
     cfgs = {(c["level"], c["reasoning"]): c for c in s["sample"]["configs"]}

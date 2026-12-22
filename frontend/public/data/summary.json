@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T01:05:36+00:00",
+  "generated_at": "2026-12-22T08:52:45+00:00",
   "model": "gemini-3.5-flash-lite",
   "runs_logged": 800,
   "runs_total": 800,
@@ -240,6 +240,94 @@
           "cost_per_extra_right": 0.004731882352941176,
           "tokens_per_extra_right": 4514.117647058823
         }
+      }
+    ]
+  },
+  "unseen": {
+    "questions_logged": 20,
+    "questions_total": 20,
+    "runs_logged": 160,
+    "runs_total": 160,
+    "by_config": [
+      {
+        "level": "L0",
+        "reasoning": false,
+        "n": 20,
+        "right": 3,
+        "accuracy": 0.15,
+        "avg_tokens": 709.45,
+        "avg_est_usd": 0.000373545,
+        "avg_scan_mb": 95.59803494117648
+      },
+      {
+        "level": "L0",
+        "reasoning": true,
+        "n": 20,
+        "right": 2,
+        "accuracy": 0.1,
+        "avg_tokens": 3866.5,
+        "avg_est_usd": 0.007798340000000001,
+        "avg_scan_mb": 93.68087344444444
+      },
+      {
+        "level": "L1",
+        "reasoning": false,
+        "n": 20,
+        "right": 5,
+        "accuracy": 0.25,
+        "avg_tokens": 2669.2,
+        "avg_est_usd": 0.0010117400000000001,
+        "avg_scan_mb": 91.40500888235294
+      },
+      {
+        "level": "L1",
+        "reasoning": true,
+        "n": 20,
+        "right": 14,
+        "accuracy": 0.7,
+        "avg_tokens": 5186.8,
+        "avg_est_usd": 0.007524420000000001,
+        "avg_scan_mb": 114.19465789473684
+      },
+      {
+        "level": "L2",
+        "reasoning": false,
+        "n": 20,
+        "right": 19,
+        "accuracy": 0.95,
+        "avg_tokens": 3765.2,
+        "avg_est_usd": 0.0013830000000000001,
+        "avg_scan_mb": 56.93558133333334
+      },
+      {
+        "level": "L2",
+        "reasoning": true,
+        "n": 20,
+        "right": 20,
+        "accuracy": 1.0,
+        "avg_tokens": 4887.55,
+        "avg_est_usd": 0.004925984999999999,
+        "avg_scan_mb": 51.4795445882353
+      },
+      {
+        "level": "L3",
+        "reasoning": false,
+        "n": 20,
+        "right": 18,
+        "accuracy": 0.9,
+        "avg_tokens": 3853.45,
+        "avg_est_usd": 0.0014048549999999998,
+        "avg_scan_mb": 49.491240294117645
+      },
+      {
+        "level": "L3",
+        "reasoning": true,
+        "n": 20,
+        "right": 18,
+        "accuracy": 0.9,
+        "avg_tokens": 5253.1,
+        "avg_est_usd": 0.004915750000000001,
+        "avg_scan_mb": 53.3839037368421
       }
     ]
   }
