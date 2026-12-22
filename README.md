@@ -4,7 +4,7 @@ Know what an AI data query will cost, and whether it's worth it, before it runs.
 
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/react-19-149ECA?logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-246%20backend%20%2B%2017%20frontend%20passing-2EA043)
+![Tests](https://img.shields.io/badge/tests-247%20backend%20%2B%2019%20frontend%20passing-2EA043)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **Live site:** [VERCEL_URL](https://VERCEL_URL) · **Full results:** [docs/results.md](docs/results.md)
@@ -36,6 +36,10 @@ From 800 logged runs (100 questions x 8 setups, model `gemini-3.5-flash-lite`). 
   thin (L1: 36% to 81%), but at L2 and L3 the change is within noise.
 - **At 100,000 questions a month:** always L3 with reasoning would cost about est. $527.55 for
   ~94,000 right answers; L2 without reasoning about est. $129.38 for ~97,000.
+- **The pre-flight estimate holds up on new questions.** On 20 questions written after training,
+  its chance-right predictions scored Brier 0.098, against 0.113 for per-setup averages (lower is
+  better). L2 without reasoning still came out ahead there: 19/20 right for est. $0.14 per 100
+  questions, against 18/20 for est. $0.49 for always L3 with reasoning.
 
 ## Results
 
@@ -76,8 +80,17 @@ flowchart LR
   averages within 0.1%. No AI judge.
 - **Pre-flight estimate.** Before running, it predicts tokens, est. $ and chance right per setup,
   each with a range. It uses only what is known up front: question text, exact prompt token counts,
-  and a cheap draft SQL with a free BigQuery dry run. Held-out Brier score 0.099 vs 0.113 for
-  per-setup averages.
+  and a cheap draft SQL with a free BigQuery dry run.
+
+| Pre-flight check | Brier (chance right) | Output+thinking tokens: median error | Est. $: median error |
+|---|---:|---:|---:|
+| Bank, held-out folds: per-setup averages | 0.113 | 34% | 18% |
+| Bank, held-out folds: model + draft SQL | 0.099 | 22% | 10% |
+| 20 unseen questions: per-setup averages | 0.113 | 24% | 13% |
+| 20 unseen questions: model | 0.098 | 20% | 11% |
+
+Brier score: 0 is perfect; always guessing the overall share right scores 0.215. Calibration chart:
+[docs/figures/calibration.png](docs/figures/calibration.png).
 - **Verdict.** A richer setup is "worth it" when its est. cost per extra right answer is below
   what a right answer is worth to you (default $1.00).
 
@@ -92,10 +105,11 @@ flowchart LR
 | Ranges | 95% Wilson intervals on each accuracy |
 | Paired tests | McNemar's exact test, question by question, for each pair of setups |
 | Pre-flight check | 5-fold cross-validation grouped by question, so a question's 8 setups are never split across training and test |
-| Unseen test | 20 new questions with verified answers, not used in training. Grid in progress (98 of 160 runs); results will be added to [docs/results.md](docs/results.md) |
+| Unseen test | 20 new questions written after training (6 easy, 8 medium, 4 hard, 2 vague), run at all 8 setups: 160 runs. Gold answers from SQL on DuckDB; 17 re-run on BigQuery and agreed (1 over the scan cap, 2 vague with no SQL) |
 
 A router that picks the cheapest setup predicted to be at least 90% right was also tested on
-held-out folds. It does not beat always using L2 without reasoning: same 97/100 right, +23% est. cost.
+held-out folds and on the unseen questions. It does not beat always using L2 without reasoning:
+same right answers both times (97/100 and 19/20) at +23% and +14% est. cost.
 
 ## Tech stack
 
@@ -162,7 +176,6 @@ tests/       backend tests
 
 ## Roadmap
 
-- Finish the unseen-question test and report it
 - Router with a data-scan limit, compared with always L3
 - Safety tests: SQL guard and prompt injection
 - API and the Ask, Results, Analysis and Settings screens
