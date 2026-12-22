@@ -3,7 +3,8 @@
 check(sql, dialect) returns the SQL (trailing semicolon removed) or raises SqlRejected.
 Accepts only one SELECT / WITH / UNION query over the warehouse tables (and its own CTEs).
 Rejects: DML, DDL, multiple statements, PRAGMA/SET/ATTACH/COPY/INSTALL/DESCRIBE,
-file and table functions (read_csv, glob, query, ...), string or unknown table names.
+file and table functions (read_csv, glob, query, ...), string or unknown table names, and SQL longer than
+MAX_SQL_CHARS (a cheap guard against a runaway reply; the longest logged agent SQL is under 1,000 characters).
 DuckDB also runs read-only with external access off, as a second layer.
 """
 from __future__ import annotations
@@ -15,6 +16,7 @@ from warehouse.schema import TABLES
 
 ALLOWED_TABLES = frozenset(TABLES)
 ALLOWED_DATASETS = {"", "insurance_fake"}
+MAX_SQL_CHARS = 20_000
 
 _FORBIDDEN_NODES = tuple(getattr(exp, n) for n in (
     "Insert", "Update", "Delete", "Drop", "Create", "Merge", "Alter", "TruncateTable", "Command",
@@ -44,6 +46,8 @@ def _func_name(f: exp.Func) -> str:
 def check(sql: str, dialect: str = "duckdb") -> str:
     if not sql or not sql.strip():
         raise SqlRejected("empty SQL")
+    if len(sql) > MAX_SQL_CHARS:
+        raise SqlRejected(f"SQL too long: {len(sql):,} characters > {MAX_SQL_CHARS:,}")
     try:
         parsed = [e for e in sqlglot.parse(sql, read=dialect) if e is not None]
     except sqlglot.errors.ParseError as e:
