@@ -33,3 +33,6 @@ frontend/playwright-report/
 
 # brag video output (renders, compositions)
 brag-output/
+
+CLAUDE.md
+.claude/
