@@ -244,19 +244,22 @@ function HowItWorks() {
 /* ------------------------------------------------------------------ early results */
 
 function EarlyResults({ data, missing }: { data: Summary | null; missing: boolean }) {
+  const complete = !!data && data.runs_logged >= data.runs_total;
   return (
     <section id="results" className="section" aria-labelledby="results-title" style={{ scrollMarginTop: 16 }}>
       <div className="wrap">
         <div className="results-head">
           <div>
-            <h2 id="results-title">Measured so far</h2>
+            <h2 id="results-title">{complete ? "Measured" : "Measured so far"}</h2>
             <p className="section-intro">
               Every question in the bank at every context level, with reasoning off and on, graded against a stored correct answer.
               Accuracy is the share answered right; cost is the average est. $ for 100 questions like these.
             </p>
           </div>
           {data && (
-            <span className="progress-tag">Grid in progress, <b>n = {fmtInt(data.runs_logged)}</b> of {fmtInt(data.runs_total)} runs</span>
+            complete
+              ? <span className="progress-tag">Grid complete, <b>n = {fmtInt(data.runs_logged)}</b> runs</span>
+              : <span className="progress-tag">Grid in progress, <b>n = {fmtInt(data.runs_logged)}</b> of {fmtInt(data.runs_total)} runs</span>
           )}
         </div>
         {missing ? (
@@ -266,6 +269,7 @@ function EarlyResults({ data, missing }: { data: Summary | null; missing: boolea
             {data && <Chart data={data} />}
           </SkeletonHandoff>
         )}
+        {data?.unseen && <UnseenLine unseen={data.unseen} />}
         {data && (
           <p className="footnote">
             {data.estimate_note} Model {data.model}. Exported {new Date(data.generated_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} from logs/runs.duckdb. All data is fake.
@@ -273,6 +277,30 @@ function EarlyResults({ data, missing }: { data: Summary | null; missing: boolea
         )}
       </div>
     </section>
+  );
+}
+
+/** One line on the questions written after the grid: does the best-value setup hold up on new questions? */
+function UnseenLine({ unseen }: { unseen: NonNullable<Summary["unseen"]> }) {
+  if (unseen.runs_logged < unseen.runs_total) {
+    return (
+      <p className="unseen-line">
+        Testing on {unseen.questions_total} new questions: <b>{fmtInt(unseen.runs_logged)}</b> of {fmtInt(unseen.runs_total)} runs logged.
+      </p>
+    );
+  }
+  const stat = (lv: string, r: boolean) => unseen.by_config.find((c) => c.level === lv && c.reasoning === r);
+  const part = (lv: string, r: boolean, name: string) => {
+    const c = stat(lv, r);
+    if (!c || c.avg_est_usd == null) return null;
+    return <><b>{c.right}/{c.n}</b> right for {name}, est. {fmtUsd(c.avg_est_usd * 100)} per 100 questions</>;
+  };
+  const cheap = part("L2", false, "L2 without reasoning"), rich = part("L3", true, "L3 with reasoning");
+  return (
+    <p className="unseen-line">
+      <span className="label">Tested on new questions</span>
+      {unseen.questions_total} questions written after the grid, never used in training: {cheap}{cheap && rich && "; "}{rich}.
+    </p>
   );
 }
 

@@ -23,8 +23,9 @@ test("home: hero, verdict card, sections, no console errors", async ({ page }) =
   await expect(page.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("heading", { name: "How a quote is made" })).toBeVisible();
   await page.getByRole("button", { name: "See the results" }).click();
-  await expect(page.getByRole("heading", { name: "Measured so far" })).toBeInViewport();
-  await expect(page.getByText(/Grid in progress, n = /)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Measured", exact: true })).toBeInViewport();
+  await expect(page.getByText(/Grid complete, n = 800 runs/)).toBeVisible();
+  await expect(page.getByText(/questions written after the grid, never used in training/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

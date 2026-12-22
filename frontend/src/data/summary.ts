@@ -12,6 +12,9 @@ export type SampleConfig = { level: string; reasoning: boolean; tokens: number; 
 export type Summary = {
   generated_at: string; model: string; runs_logged: number; runs_total: number; questions_logged: number;
   value_of_right_answer: number; estimate_note: string; by_config: ConfigStat[];
+  /** Results on questions/unseen.csv: questions written after the grid, never used in training. */
+  unseen?: { questions_logged: number; questions_total: number; runs_logged: number; runs_total: number;
+    by_config: ConfigStat[] } | null;
   sample: { id: string; question: string; difficulty: string; baseline: { level: string; reasoning: boolean };
     chance_right_basis: string; configs: SampleConfig[] };
 };

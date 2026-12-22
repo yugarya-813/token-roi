@@ -47,3 +47,31 @@ test("missing export shows how to create it", async () => {
   render(<MemoryRouter><FreshHome /></MemoryRouter>);
   expect((await screen.findAllByText(/export_dashboard\.py/)).length).toBeGreaterThan(0);
 });
+
+test("a finished grid drops the in-progress label and shows the unseen-question line", async () => {
+  const unseen = { questions_logged: 20, questions_total: 20, runs_logged: 160, runs_total: 160,
+    by_config: ["L0", "L1", "L2", "L3"].flatMap((level) => [false, true].map((reasoning) =>
+      ({ level, reasoning, n: 20, right: level === "L2" && !reasoning ? 19 : 18, accuracy: 0.9, avg_tokens: 3000,
+         avg_est_usd: level === "L2" && !reasoning ? 0.0014 : 0.0049, avg_scan_mb: 60 }))) };
+  const done = { ...summary, runs_logged: 800, runs_total: 800, unseen };
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => done })));
+  vi.resetModules();
+  const { Home: FreshHome } = await import("../src/pages/Home");
+  render(<MemoryRouter><FreshHome /></MemoryRouter>);
+  expect(await screen.findByText(/Grid complete/)).toBeInTheDocument();
+  expect(screen.queryByText(/Grid in progress/)).toBeNull();
+  expect(screen.getByRole("heading", { name: "Measured" })).toBeInTheDocument();
+  const line = screen.getByText(/never used in training/);
+  expect(line).toHaveTextContent("19/20 right for L2 without reasoning, est. $0.14 per 100 questions");
+  expect(line).toHaveTextContent("18/20 right for L3 with reasoning, est. $0.49 per 100 questions");
+});
+
+test("an unfinished unseen grid shows its progress, not results", async () => {
+  const unseen = { questions_logged: 12, questions_total: 20, runs_logged: 98, runs_total: 160, by_config: [] };
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ...summary, unseen }) })));
+  vi.resetModules();
+  const { Home: FreshHome } = await import("../src/pages/Home");
+  render(<MemoryRouter><FreshHome /></MemoryRouter>);
+  expect(await screen.findByText(/Testing on 20 new questions/)).toHaveTextContent("98 of 160 runs logged");
+  expect(screen.getByText(/Grid in progress/)).toBeInTheDocument();
+});
