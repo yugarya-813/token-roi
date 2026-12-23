@@ -8,7 +8,9 @@ export function Footer() {
           Dollar figures are estimates (tokens x public paid price); the project runs on free tiers.
         </p>
         <p className="num" style={{ fontSize: 12 }}>
-          <a href="https://github.com/yugarya-813/token-roi">Source on GitHub</a>
+          <a href="https://github.com/yugarya-813/token-roi">Source on GitHub</a><br />
+          <a href="https://github.com/yugarya-813/token-roi/blob/main/docs/writeup.md">One-page write-up</a><br />
+          <a href="https://github.com/yugarya-813/token-roi/blob/main/docs/results.md">Full results</a>
         </p>
       </div>
     </footer>

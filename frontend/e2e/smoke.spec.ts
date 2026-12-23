@@ -36,7 +36,7 @@ for (const [path, title] of [["/ask", "Ask"], ["/results", "Results"], ["/analys
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: title }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await expect(page.getByText(/Not built yet/)).toBeVisible();
+    await expect(page.getByText(/Not built yet/)).toHaveCount(0);
     await page.goto(path); // direct load works too
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     expect(errors).toEqual([]);
@@ -121,4 +121,45 @@ test("hero trend lines: hover tooltip per level, dot moves with the tariff", asy
   await page.getByRole("radio", { name: "L0" }).click();
   await page.waitForTimeout(600);
   expect(await at()).toBeLessThan(l2 - 20);
+});
+
+test("ask: Q086's pick can't be scan-checked; blocked by default, runs when Settings allow it", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/ask?q=Q086");
+  await expect(page.getByText(/^Picked L3 reasoning off/)).toBeVisible();
+  await expect(page.getByText(/Not run: the scan of this query could not be checked/)).toBeVisible();
+  await page.getByRole("link", { name: "Change" }).click();
+  await page.getByRole("radio", { name: "Run it anyway" }).click();
+  await page.goto("/ask?q=Q086");
+  await expect(page.getByText(/Ran without a scan check/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("ask: a higher value changes the pick; the result link opens the run", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/settings");
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Raise the value" }).click(); // $1 -> $10
+  await expect(page.getByLabel("Value of a right answer in dollars")).toHaveValue("10.00");
+  await page.reload();                                       // settings survive a reload
+  await expect(page.getByLabel("Value of a right answer in dollars")).toHaveValue("10.00");
+  await page.goto("/ask?q=Q086");
+  await expect(page.getByText(/^Picked L3 reasoning on/)).toBeVisible();
+  await page.goto("/ask?q=Q008");
+  await page.getByRole("link", { name: "See the SQL and actual vs predicted" }).click();
+  await expect(page).toHaveURL(/\/results\?q=Q008&setup=L3-off$/);
+  await expect(page.locator(".sql code")).toContainText(/SELECT/i);
+  await expect(page.getByText("Actual vs predicted")).toBeVisible();
+  await page.reload();                                       // deep link survives a refresh
+  await expect(page.locator(".sql code")).toContainText(/SELECT/i);
+  expect(errors).toEqual([]);
+});
+
+test("analysis: router, scan limit and safety sections", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/analysis");
+  for (const h of ["Cost vs accuracy", "By difficulty", "Pre-flight: predicted vs actual", "Router", "Scan limit", "Safety"])
+    await expect(page.getByRole("heading", { level: 2, name: h, exact: true })).toBeVisible();
+  await expect(page.getByText("correlated subquery")).toBeVisible();
+  await expect(page.locator(".stat b").first()).toHaveText("0");
+  expect(errors).toEqual([]);
 });

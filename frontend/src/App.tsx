@@ -4,7 +4,11 @@ import { Nav } from "./components/Nav";
 import { Footer } from "./components/Footer";
 import { initialTheme, type Theme } from "./effects/InkThemeToggle";
 import { Home } from "./pages/Home";
-import { Stub, STUBS } from "./pages/Stub";
+import { Stub } from "./pages/Stub";
+import { Ask } from "./pages/Ask";
+import { Results } from "./pages/Results";
+import { Analysis } from "./pages/Analysis";
+import { Settings } from "./pages/Settings";
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
@@ -17,7 +21,10 @@ export function App() {
       <main id="main">
         <Routes>
           <Route path="/" element={<Home />} />
-          {STUBS.map((s) => <Route key={s.path} path={s.path} element={<Stub page={s} />} />)}
+          <Route path="/ask" element={<Ask />} />
+          <Route path="/results" element={<Results />} />
+          <Route path="/analysis" element={<Analysis />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Stub page={{ path: "*", title: "Off the meter", lede: "This page doesn't exist. The routes are Ask, Results, Analysis and Settings.", phase: "", plans: [] }} />} />
         </Routes>
       </main>
