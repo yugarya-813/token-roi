@@ -1,17 +1,20 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { motion } from "motion/react";
 import { CheckDraw } from "../effects/CheckDraw";
+import { useReveal } from "../effects/Reveal";
 import { BaseMark, CloseMark, CrossMark } from "../pages/Home";
 import type { Color } from "../data/policy";
 import { fmtBytes, fmtUsd } from "../data/policy";
 import type { Settings } from "../data/settings";
 
 export function PageHead({ title, lede, children }: { title: string; lede: ReactNode; children?: ReactNode }) {
+  const reveal = useReveal();
   return (
     <header className="page-head">
-      <h1>{title}</h1>
-      <p className="page-lede">{lede}</p>
-      {children}
+      <motion.h1 {...reveal(0)}>{title}</motion.h1>
+      <motion.p className="page-lede" {...reveal(1)}>{lede}</motion.p>
+      {children && <motion.div {...reveal(2)}>{children}</motion.div>}
     </header>
   );
 }

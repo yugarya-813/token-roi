@@ -43,19 +43,24 @@ export type SafetyRow = { id: string; attack: string; question: string; outcome:
 export type Load = { state: "loading" } | { state: "missing" } | { state: "ready"; data: Summary };
 
 let cache: Promise<Summary | null> | null = null;
+let resolved: Summary | null | undefined; // set once the fetch settles, so later renders start ready
 function fetchSummary(): Promise<Summary | null> {
   cache ??= fetch(`${import.meta.env.BASE_URL}data/summary.json`)
     .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
+    .catch(() => null)
+    .then((d: Summary | null) => { resolved = d; return d; });
   return cache;
 }
+/** Start loading summary.json early (main.tsx waits briefly for it, so the first paint has its numbers). */
+export const preloadSummary = fetchSummary;
+const loadOf = (d: Summary | null): Load => (d ? { state: "ready", data: d } : { state: "missing" });
 
 /** The site reads only frontend/public/data/summary.json (written by scripts/export_dashboard.py). */
 export function useSummary(): Load {
-  const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [load, setLoad] = useState<Load>(() => (resolved === undefined ? { state: "loading" } : loadOf(resolved)));
   useEffect(() => {
     let live = true;
-    fetchSummary().then((d) => live && setLoad(d ? { state: "ready", data: d } : { state: "missing" }));
+    fetchSummary().then((d) => live && setLoad(loadOf(d)));
     return () => { live = false; };
   }, []);
   return load;

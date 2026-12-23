@@ -40,7 +40,7 @@ function Hero({ data, missing }: { data: Summary | null; missing: boolean }) {
   const active = LEVELS.indexOf(level);
   // one trend line per key number: that number across L0-L3 for the current reasoning setting (logged runs only)
   const trend = (get: (c: SampleConfig) => number, label: string, format: (v: number) => string) => {
-    if (!data) return null;
+    if (!data) return <div className="spark" aria-hidden="true" />; // same box before data: nothing shifts when it lands
     const row = (r: boolean) => LEVELS.map((lv) => { const c = pick(lv, r); return c ? get(c) : 0; });
     const all = [...row(false), ...row(true)];
     return <Sparkline values={row(reasoning)} labels={LEVELS} active={active} format={format} label={label}
@@ -71,11 +71,11 @@ function Hero({ data, missing }: { data: Summary | null; missing: boolean }) {
           <Readout label="Chance right" value={cfg ? fmtPct(cfg.chance_right) : "--"} className="chance-cell"
             spark={trend((c) => c.chance_right, "Chance right", fmtPct)}
             delta={cfg && base ? `${signed(Math.round((cfg.chance_right - base.chance_right) * 100), String)} pts` : null}
-            note={cfg ? `${cfg.chance_n} logged ${data!.sample.difficulty} questions` : undefined} />
+            note={cfg ? `${cfg.chance_n} logged ${data!.sample.difficulty} questions` : "\u00a0"} />
           <div className="meter-cell question-cell">
             <span className="label">Question {data?.sample.id ?? ""} · {data?.sample.difficulty ?? ""}</span>
             <p className="question">{data ? data.sample.question : "Sample question loads from the grid export."}</p>
-            {cfg && <p className="question-run">This run's answer: {cfg.correct ? "right" : "wrong"}</p>}
+            <p className="question-run" style={cfg ? undefined : { visibility: "hidden" }}>This run's answer: {cfg?.correct ? "right" : "wrong"}</p>
           </div>
           <TickRule tokens={cfg?.tokens ?? 0} baseline={base?.tokens ?? 0} />
         </div>
@@ -92,8 +92,8 @@ function Hero({ data, missing }: { data: Summary | null; missing: boolean }) {
           <span className="label">How to read the meter</span>
           <p>
             Tokens and est. $ are this question's own logged run at the chosen setup. Chance right is the share of
-            {cfg ? ` ${cfg.chance_n} ` : " "}logged {data?.sample.difficulty ?? "medium"} questions that setup answered right,
-            so it moves as the grid fills in. Running the query is the step you can't take back; the quote comes first.
+            {cfg ? ` ${cfg.chance_n} ` : " "}logged {data?.sample.difficulty ?? "medium"} questions that setup answered right.
+            Running the query is the step you can't take back; the quote comes first.
             Every figure comes from a logged run on generated fake data.
           </p>
         </div>
@@ -251,7 +251,7 @@ function EarlyResults({ data, missing }: { data: Summary | null; missing: boolea
       <div className="wrap">
         <div className="results-head">
           <div>
-            <h2 id="results-title">{complete ? "Measured" : "Measured so far"}</h2>
+            <h2 id="results-title">Measured</h2>
             <p className="section-intro">
               Every question in the bank at every context level, with reasoning off and on, graded against a stored correct answer.
               Accuracy is the share answered right; cost is the average est. $ for 100 questions like these.

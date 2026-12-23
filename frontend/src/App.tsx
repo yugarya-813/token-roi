@@ -9,6 +9,7 @@ import { Ask } from "./pages/Ask";
 import { Results } from "./pages/Results";
 import { Analysis } from "./pages/Analysis";
 import { Settings } from "./pages/Settings";
+import { PageTransition } from "./effects/PageTransition";
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
@@ -19,6 +20,7 @@ export function App() {
       <a href="#main" className="sr-only focus:not-sr-only">Skip to content</a>
       <Nav theme={theme} setTheme={setTheme} />
       <main id="main">
+        <PageTransition key={pathname}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/ask" element={<Ask />} />
@@ -27,6 +29,7 @@ export function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Stub page={{ path: "*", title: "Off the meter", lede: "This page doesn't exist. The routes are Ask, Results, Analysis and Settings.", phase: "", plans: [] }} />} />
         </Routes>
+        </PageTransition>
       </main>
       <Footer />
     </>

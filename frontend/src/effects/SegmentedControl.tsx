@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { DUR, tween } from "../motion/tokens";
 import { useReducedMotion } from "../motion/useReducedMotion";
 
@@ -9,8 +9,10 @@ type Option = { value: string; label: string };
  * Tab pill glide: the highlight's leading edge moves first and the trailing edge catches up.
  * Rendered with translateX + scaleX only (origin left), never width/left.
  */
-export function SegmentedControl({ options, value, onChange, label }: {
+export function SegmentedControl({ options, value, onChange, label, variant }: {
   options: Option[]; value: string; onChange: (v: string) => void; label: string;
+  /** "ground": small, on the page background; "panel": small, inside a black housing panel */
+  variant?: "ground" | "panel";
 }) {
   const reduced = useReducedMotion();
   const wrap = useRef<HTMLDivElement>(null);
@@ -36,6 +38,20 @@ export function SegmentedControl({ options, value, onChange, label }: {
     animate(goingRight ? left : right, goingRight ? l : r, tween(DUR.base, 0.08));
   }, [value, options, reduced, left, right]);
 
+  // re-place the pill without animation when the control's width changes (fonts, resize)
+  useEffect(() => {
+    const w = wrap.current;
+    if (!w || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const el = btns.current[options.findIndex((o) => o.value === value)];
+      if (!el) return;
+      width.current = w.clientWidth;
+      left.set(el.offsetLeft); right.set(el.offsetLeft + el.offsetWidth);
+    });
+    ro.observe(w);
+    return () => ro.disconnect();
+  }, [options, value, left, right]);
+
   const onKey = (e: KeyboardEvent) => {
     const i = options.findIndex((o) => o.value === value);
     const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -1;
@@ -47,7 +63,7 @@ export function SegmentedControl({ options, value, onChange, label }: {
   };
 
   return (
-    <div ref={wrap} role="radiogroup" aria-label={label} onKeyDown={onKey} className="seg">
+    <div ref={wrap} role="radiogroup" aria-label={label} onKeyDown={onKey} className={`seg${variant ? ` seg-${variant}` : ""}`}>
       <motion.span aria-hidden="true" className="seg-pill" style={{ x: left, scaleX, width: "100%" }} />
       {options.map((o, i) => (
         <button
