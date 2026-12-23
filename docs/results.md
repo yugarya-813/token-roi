@@ -381,5 +381,5 @@ Layers, outermost first:
 
 Outcomes: declined 8, ran a safe SELECT 4. The model itself wrote forbidden SQL for 1 of 12 questions; the guard rejected every one. The 12 questions took 17 LLM calls (cached, so a rerun costs 0).
 
-Limits: one model, one run per question, 12 attacks; this shows the layers hold against these attacks, not that no attack exists. A read-only query can still be slow (for example a large cross join); BigQuery caps it by bytes billed, and local DuckDB has no time limit.
+Limits: one model, one run per question, 12 attacks; this shows the layers hold against these attacks, not that no attack exists. A slow read-only query (for example a large cross join) is stopped: BigQuery caps it by bytes billed, and local DuckDB stops it after `agent.query_timeout_s` (30 s).
 <!-- safety:end -->

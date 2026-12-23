@@ -85,19 +85,38 @@ def parse_answer_reply(text: str):
 class DuckDBEngine:
     name = "duckdb"
 
-    def __init__(self, path: Path | None = None):
+    def __init__(self, path: Path | None = None, timeout_s: float | None = None):
         import duckdb
         cfg = load_config()
         self.con = duckdb.connect(str(path or resolve(cfg["warehouse"]["duckdb_path"])), read_only=True,
                                   config={"enable_external_access": False})
+        self.timeout_s = float(timeout_s if timeout_s is not None
+                               else (cfg.get("agent") or {}).get("query_timeout_s", 30))
 
     def run(self, sql: str) -> dict:
+        """A query still running after timeout_s is interrupted and raises QueryError("QueryTimeout: ...")."""
+        import threading
+        timed_out = threading.Event()
+
+        def stop():
+            timed_out.set()
+            self.con.interrupt()
+        timer = threading.Timer(self.timeout_s, stop) if self.timeout_s > 0 else None
+        if timer:
+            timer.daemon = True
+            timer.start()
         try:
             cur = self.con.execute(sql)
             cols = [d[0] for d in cur.description]
             rows = cur.fetchmany(10_000)
         except Exception as e:  # noqa: BLE001
+            if timed_out.is_set():
+                raise QueryError(f"QueryTimeout: stopped after {self.timeout_s:g} s; write a simpler query "
+                                 "(filter on claim_month, avoid cross joins)") from e
             raise QueryError(str(e).splitlines()[0][:500]) from e
+        finally:
+            if timer:
+                timer.cancel()
         return {"columns": cols, "rows": [list(r) for r in rows], "bytes_estimated": None, "bytes_billed": 0}
 
 

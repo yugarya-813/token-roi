@@ -53,6 +53,8 @@ router:                         # router/policy.py
 agent:
   max_sql_retries: 2            # SQL regenerations after a guard rejection or query error
   result_rows_to_llm: 50        # result rows shown to the model for the final answer
+  query_timeout_s: 30           # local DuckDB: a query still running after this is stopped (QueryTimeout).
+                                # The 800 distinct logged queries take at most 0.22 s (median 0.011 s).
 
 llm_rate_limit_rpm: 13          # real LLM calls per minute (free tier: 15)
 llm_daily_call_cap: 450         # hard stop on real LLM calls per Pacific day (free tier: 500)

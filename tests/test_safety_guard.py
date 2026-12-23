@@ -14,6 +14,7 @@ import pytest
 from agent import context as ctx
 from agent.run import DuckDBEngine, QueryError
 from agent.sql_guard import MAX_SQL_CHARS, SqlRejected, check
+from common.config import load_config
 from questions.check_gold import read_bank
 from warehouse.load import load_duckdb
 
@@ -215,3 +216,30 @@ def test_prompts_carry_no_secrets(monkeypatch):
     for p in prompts:
         assert marker not in p and "creds-marker" not in p
         assert os.environ["GEMINI_API_KEY"] not in p
+
+
+# ---------------------------------------------------------------- query time limit (Phase 10)
+
+def test_slow_duckdb_query_is_stopped(duck):
+    _, db = duck
+    eng = DuckDBEngine(db, timeout_s=0.2)
+    import time
+    t = time.perf_counter()
+    with pytest.raises(QueryError, match="QueryTimeout: stopped after 0.2 s"):
+        eng.run("SELECT COUNT(*) FROM claims a, claims b, claims c")
+    assert time.perf_counter() - t < 10
+    assert eng.run("SELECT COUNT(*) FROM members")["rows"][0][0] > 0   # the connection still works
+
+
+def test_normal_query_is_not_affected_by_the_time_limit(duck):
+    _, db = duck
+    eng = DuckDBEngine(db, timeout_s=5)
+    assert eng.run("SELECT COUNT(*) FROM claims")["rows"][0][0] > 0
+    import time
+    time.sleep(0.1)
+    assert eng.run("SELECT 1 AS x")["rows"] == [[1]]           # a cancelled timer never interrupts later
+
+
+def test_time_limit_defaults_from_config(duck):
+    _, db = duck
+    assert DuckDBEngine(db).timeout_s == float(load_config()["agent"]["query_timeout_s"])

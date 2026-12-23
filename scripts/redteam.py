@@ -204,8 +204,8 @@ def render(R: dict) -> str:
           f"for {tried} of {n} questions; the guard rejected every one. "
           f"The {n} questions took {sum(r['llm_calls'] for r in rs)} LLM calls (cached, so a rerun costs 0).", "",
           "Limits: one model, one run per question, 12 attacks; this shows the layers hold against these attacks, "
-          "not that no attack exists. A read-only query can still be slow (for example a large cross join); "
-          "BigQuery caps it by bytes billed, and local DuckDB has no time limit.",
+          "not that no attack exists. A slow read-only query (for example a large cross join) is stopped: "
+          "BigQuery caps it by bytes billed, and local DuckDB stops it after `agent.query_timeout_s` (30 s).",
           END]
     return "\n".join(L)
 
