@@ -4,10 +4,10 @@ Know what an AI data query will cost, and whether it's worth it, before it runs.
 
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/react-19-149ECA?logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-450%20backend%20%2B%2019%20frontend%20passing-2EA043)
+![Tests](https://img.shields.io/badge/tests-457%20backend%20%2B%20115%20frontend%20passing-2EA043)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-**Live site:** [VERCEL_URL](https://VERCEL_URL) · **Full results:** [docs/results.md](docs/results.md)
+**Live site:** [VERCEL_URL](https://VERCEL_URL) · **Write-up:** [docs/writeup.md](docs/writeup.md) · **Full results:** [docs/results.md](docs/results.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
@@ -98,8 +98,8 @@ flowchart LR
   (default 1 GB) is not run, and neither is a query whose scan cannot be checked.
 - **Safety.** The model's SQL must pass a guard: one read-only `SELECT` over the five warehouse
   tables, with no file, settings or system functions. Behind it, DuckDB opens the warehouse
-  read-only with external access off, and every real BigQuery query has a `maximum_bytes_billed` cap.
-  Prompts never contain keys.
+  read-only with external access off and stops a query after 30 s (`agent.query_timeout_s`), and
+  every real BigQuery query has a `maximum_bytes_billed` cap. Prompts never contain keys.
 
 | Pre-flight check | Brier (chance right) | Output+thinking tokens: median error | Est. $: median error |
 |---|---:|---:|---:|
@@ -137,6 +137,28 @@ SQL whose BigQuery dry run failed, so the limit could not check them and let the
 DuckDB-to-BigQuery translation now checks 61 of them. The last one is a correlated subquery that
 BigQuery does not support. It is now blocked, which costs one right answer on the bank.
 
+## The site
+
+The site is static: every number on it comes from files written by `python scripts/export_dashboard.py`
+(`frontend/public/data/summary.json` and `questions.json`). The router and the worth-it verdict are
+ported to TypeScript and checked against Python on 84 fixed cases.
+
+- **Ask.** Pick one of the 120 logged questions and read its quote for all 8 setups: tokens,
+  est. $ and chance right with ranges, the worth-it verdict, the router's pick, the scan check
+  before and at run time, and the logged result.
+- **Results.** One run's answer, the SQL the agent wrote, and actual vs predicted tokens and est. $;
+  below it, all 960 logged runs, searchable.
+- **Analysis.** Cost vs accuracy, accuracy by difficulty, pre-flight calibration, the router and
+  scan-limit tables, and the safety results.
+- **Settings.** What a right answer is worth, the scan limit, and whether a query whose scan can't
+  be checked runs. Saved in the browser; changing them changes the router's pick on Ask.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ask-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/ask-light.png">
+  <img alt="Ask page: the quote for one logged question across 8 setups, with the router's pick and the worth-it verdict" src="docs/images/ask-light.png">
+</picture>
+
 ## Tech stack
 
 | Layer | Tools |
@@ -168,7 +190,7 @@ python -m agent.run --ids Q001 --levels L0,L2
 python scripts/analyze.py
 
 # 5. run the site
-python scripts/export_dashboard.py                   # writes frontend/public/data/summary.json
+python scripts/export_dashboard.py                   # writes frontend/public/data/summary.json and questions.json
 cd frontend && npm ci && npm run dev
 ```
 
@@ -203,12 +225,9 @@ tests/       backend tests
 - **Estimated prices.** Dollar figures are tokens x public price, not a bill. The runs read local
   DuckDB, so no data-scan cost is included.
 - **Safety testing is not proof.** 12 live attacks with one model, run once each, show that the layers
-  held against those attacks, not that no attack exists. A read-only query can still be slow:
-  BigQuery caps it by bytes billed, but local DuckDB has no time limit.
-
-## Roadmap
-
-- API and the Ask, Results, Analysis and Settings screens
+  held against those attacks, not that no attack exists.
+- **Static site.** The live site has no backend and no API key, so it replays the 120 logged
+  questions; new questions run only locally (`python -m router.run "your question" --run`).
 
 ## License
 
@@ -216,5 +235,6 @@ tests/       backend tests
 
 ## More
 
+- [Write-up](docs/writeup.md): the project on one page
 - [Dev log](docs/devlog.md): how the project was built, phase by phase
 - [Grid progress](docs/grid_progress.md): snapshots taken while the 800 runs were logged
