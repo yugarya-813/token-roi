@@ -7,7 +7,7 @@ Know what an AI data query will cost, and whether it's worth it, before it runs.
 ![Tests](https://img.shields.io/badge/tests-457%20backend%20%2B%20115%20frontend%20passing-2EA043)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-**Live site:** [VERCEL_URL](https://VERCEL_URL) · **Write-up:** [docs/writeup.md](docs/writeup.md) · **Full results:** [docs/results.md](docs/results.md)
+**Live site:** [token-roi.vercel.app](https://token-roi.vercel.app) · **Write-up:** [docs/writeup.md](docs/writeup.md) · **Full results:** [docs/results.md](docs/results.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
