@@ -1,6 +1,7 @@
 """Export grid results for the frontend: logs/runs.duckdb (read-only) -> frontend/public/data/summary.json.
 
-    python scripts/export_dashboard.py
+    python scripts/export_dashboard.py                  # summary.json, then scripts/export_site.py
+    python scripts/export_dashboard.py --summary-only
 
 If the grid is running (logs/grid.lock exists) it prints a message and does not open the database.
 Every number comes from logged runs. Dollar figures are ESTIMATES (tokens x public paid price).
@@ -131,7 +132,10 @@ def export(db: Path, out: Path, lock: Path, *, bank=None, unseen=None, cfg=None,
 
 
 def main() -> int:
-    export(resolve("logs/runs.duckdb"), resolve("frontend/public/data/summary.json"), resolve("logs/grid.lock"))
+    ok = export(resolve("logs/runs.duckdb"), resolve("frontend/public/data/summary.json"), resolve("logs/grid.lock"))
+    if ok and "--summary-only" not in sys.argv:
+        from scripts.export_site import export_site  # questions.json, router/scan/safety blocks, policy fixtures
+        export_site()
     return 0
 
 

@@ -27,6 +27,7 @@ CLAUDE.local.md
 # summary.json is committed so Vercel can serve it; anything else in this folder stays local
 frontend/public/data/*
 !frontend/public/data/summary.json
+!frontend/public/data/questions.json
 frontend/test-results/
 frontend/playwright-report/
 *.tsbuildinfo

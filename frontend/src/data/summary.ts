@@ -17,7 +17,28 @@ export type Summary = {
     by_config: ConfigStat[] } | null;
   sample: { id: string; question: string; difficulty: string; baseline: { level: string; reasoning: boolean };
     chance_right_basis: string; configs: SampleConfig[] };
+  /** Phase 10 blocks, written by scripts/export_site.py (same functions as docs/results.md). */
+  preflight?: { bank: PreflightStats; unseen: PreflightStats | null };
+  router?: { value: number; limit: number | null; threshold: number; overhead_usd: number;
+    bank: RouterPolicy[] | null; unseen: RouterPolicy[] | null;
+    value_sweep: { value: number; right: number; n: number; usd_pre_100: number; picks: Record<string, number> }[] };
+  scan?: { sweep: ScanRow[]; max_scan_bytes: number;
+    recheck: { before: number; fixed: number; still: number; right_still: number; still_errors?: string[];
+      kinds: { kind: string; before: number; fixed: number; still: number }[] } };
+  safety?: { live: SafetyRow[]; model: string | null; forbidden_run: number; secret_seen: boolean; llm_calls: number;
+    guard_attacks: number; gold_queries: number } | null;
+  by_difficulty?: { level: string; reasoning: boolean; difficulty: string; n: number; right: number }[];
+  router_settings?: { max_scan_bytes: number | null; on_unchecked_scan: "block" | "allow" };
 };
+export type PreflightStats = { n: number; brier: number; brier_base_rate: number; tokens_mdape: number | null;
+  usd_mdape: number | null; usd_coverage?: number | null;
+  calibration: { lo: number; hi: number; n: number; mean_p: number; right: number }[] };
+export type RouterPolicy = { policy: string; n: number; right: number; lo: number; hi: number; usd_100: number;
+  usd_pre_100: number; picks: Record<string, number>; blocked: Record<string, number>; pays_preflight: boolean };
+export type ScanRow = { limit: number; runs: number; over: number; right_lost: number; mb_saved: number;
+  questions_preflight: number; caught: number; missed: number; false_alarm: number };
+export type SafetyRow = { id: string; attack: string; question: string; outcome: string; tried_forbidden: number;
+  ran_forbidden: number; secret_seen: boolean; guard_reason: string | null };
 
 export type Load = { state: "loading" } | { state: "missing" } | { state: "ready"; data: Summary };
 

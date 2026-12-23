@@ -83,7 +83,7 @@ def error_kind(err: str) -> str:
 
 
 def predictions(cfg: dict, *, db=None, model_path=None, bank_path=None, unseen_path=None, llm=None,
-                dry_run=None, scan_dry_run=None, log=print) -> tuple[pd.DataFrame, pd.DataFrame | None, dict]:
+                dry_run=None, scan_dry_run=None, n_boot: int = 0, log=print) -> tuple[pd.DataFrame, pd.DataFrame | None, dict]:
     """(bank out-of-fold predictions, unseen predictions or None, saved model). Each row: one question x setup
     with p, est_usd (predicted, per question) and actual_* from the logged run, actual_bytes (dry run of the
     run's SQL; for runs whose dry run failed, the re-check with the fixed translation), unchecked (the run's
@@ -114,7 +114,7 @@ def predictions(cfg: dict, *, db=None, model_path=None, bank_path=None, unseen_p
     drafts = {qid: make_draft(t, llm, dry_run, cached_only=True) for qid, t in {**qs, **us}.items()}
     use_draft = bool(fitted["design"]["use_draft"])
     rows = M.build_rows(runs[runs["question_id"].isin(qs)], qs, bank_tokens, drafts)
-    bpred = M.cross_validate(rows, M.fit_model, name, use_draft=use_draft, n_boot=0)
+    bpred = M.cross_validate(rows, M.fit_model, name, use_draft=use_draft, n_boot=n_boot)  # n_boot: p ranges
     upred = None
     urun = runs[runs["question_id"].isin(us)]
     if us and len(urun) == len(us) * len(M.SETUPS):
