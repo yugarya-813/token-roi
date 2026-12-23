@@ -8,6 +8,7 @@ import { SegmentedControl } from "../effects/SegmentedControl";
 import { SkeletonHandoff } from "../effects/SkeletonHandoff";
 import { SquashSwitch } from "../effects/SquashSwitch";
 import { Sparkline } from "../effects/Sparkline";
+import { Link } from "react-router-dom";
 import { fmtInt, fmtPct, fmtUsd, useSummary, type Summary, type SampleConfig } from "../data/summary";
 import { DUR, EASE, SPRING, spring } from "../motion/tokens";
 import { useReducedMotion } from "../motion/useReducedMotion";
@@ -204,13 +205,13 @@ function TicketFeed({ play, children }: { play: string; children: React.ReactNod
   );
 }
 
-const BaseMark = () => (
+export const BaseMark = () => (
   <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" className="check"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M8 14h12" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
 );
-const CloseMark = () => (
+export const CloseMark = () => (
   <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" className="check"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M14 8v8M14 19.5v.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
 );
-const CrossMark = () => (
+export const CrossMark = () => (
   <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" className="check"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M10 10l8 8M18 10l-8 8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
 );
 
@@ -218,9 +219,9 @@ const CrossMark = () => (
 
 const STEPS = [
   { title: "Set the context level", body: "L0 sends only table and column names. L1 adds descriptions and sample values, L2 business definitions, L3 worked example questions." },
-  { title: "Quote before running", body: "Each setup gets a quote: tokens, est. cost and chance right. Today the quote comes from logged grid runs; the pre-flight model for unseen questions is next." },
+  { title: "Quote before running", body: "Each setup gets a quote: tokens, est. cost and chance right, from a pre-flight model trained on logged runs and checked on questions it never saw." },
   { title: "Read the verdict", body: "A richer setup is worth it when each extra right answer costs less than 80% of what a right answer is worth to you ($1.00 by default)." },
-  { title: "Run and measure", body: "The agent writes SQL, a guard allows only one read-only SELECT, and every run logs its real tokens, calls, data scanned, latency and est. cost." },
+  { title: "Route and run", body: "The router picks the setup worth most to you. A guard allows only one read-only SELECT, a scan check stops oversized or uncheckable queries, and every run logs its real tokens, data scanned and est. cost." },
 ];
 
 function HowItWorks() {
@@ -270,6 +271,7 @@ function EarlyResults({ data, missing }: { data: Summary | null; missing: boolea
           </SkeletonHandoff>
         )}
         {data?.unseen && <UnseenLine unseen={data.unseen} />}
+        {data?.router && <RouterLine data={data} />}
         {data && (
           <p className="footnote">
             {data.estimate_note} Model {data.model}. Exported {new Date(data.generated_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} from logs/runs.duckdb. All data is fake.
@@ -304,6 +306,25 @@ function UnseenLine({ unseen }: { unseen: NonNullable<Summary["unseen"]> }) {
   );
 }
 
+/** One line on the router, scan limit and safety results, linking to Analysis. */
+function RouterLine({ data }: { data: Summary }) {
+  const bank = data.router?.bank ?? [];
+  const l2 = bank.find((p) => p.policy.startsWith("Always L2 reasoning off"));
+  const vr = bank.find((p) => p.policy.includes("+ scan limit"));
+  const s = data.safety;
+  if (!l2 || !vr) return null;
+  return (
+    <p className="unseen-line">
+      <span className="label">Router, scan limit, safety</span>
+      A per-question router gets <b>{vr.right}/{vr.n}</b> right for est. {fmtUsd(vr.usd_pre_100)} per 100 questions, against{" "}
+      <b>{l2.right}/{l2.n}</b> for est. {fmtUsd(l2.usd_100)} with always L2 without reasoning, so it doesn't pay off here.
+      {data.scan && <> A scan check stops queries over {data.router?.limit ? `${Math.round(data.router.limit / 1e6).toLocaleString("en-US")} MB` : "the limit"} or that can't be checked ({data.scan.recheck.still} of {fmtInt(data.scan.sweep[0]?.runs ?? 0)} logged).</>}
+      {s && <> In {s.live.length} live prompt-injection attempts, forbidden SQL run: <b>{s.forbidden_run}</b>.</>}{" "}
+      <Link to="/analysis">See the analysis</Link>
+    </p>
+  );
+}
+
 function ChartSkeleton() {
   return (
     <div className="skel">
@@ -317,7 +338,7 @@ function ChartSkeleton() {
   );
 }
 
-function Chart({ data }: { data: Summary }) {
+export function Chart({ data }: { data: Summary }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: true, amount: 0.3 });
   const reduced = useReducedMotion();
