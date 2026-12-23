@@ -4,7 +4,7 @@ Know what an AI data query will cost, and whether it's worth it, before it runs.
 
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/react-19-149ECA?logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-457%20backend%20%2B%20115%20frontend%20passing-2EA043)
+![Tests](https://img.shields.io/badge/tests-457%20backend%20%2B%20118%20frontend%20passing-2EA043)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **Live site:** [token-roi.vercel.app](https://token-roi.vercel.app) · **Write-up:** [docs/writeup.md](docs/writeup.md) · **Full results:** [docs/results.md](docs/results.md)
