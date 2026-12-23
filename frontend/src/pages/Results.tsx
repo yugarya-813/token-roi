@@ -1,17 +1,41 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { motion } from "motion/react";
 import { Link, useSearchParams } from "react-router-dom";
+import { CompareBars } from "../effects/CompareBars";
+import { useRevealGroup } from "../effects/Reveal";
+import { SegmentedControl } from "../effects/SegmentedControl";
+import { DUR, tween } from "../motion/tokens";
+import { useReducedMotion } from "../motion/useReducedMotion";
 import { Loading, Missing, PageHead } from "../components/Page";
-import { fmtBytes, fmtUsd, pyRound } from "../data/policy";
+import { choose, fmtBytes, fmtUsd, pyRound } from "../data/policy";
 import { findSetup, setupSlug, showAnswer, useQuestions, type QSetup, type Question } from "../data/questions";
+import { limitBytes, useSettings, type Settings } from "../data/settings";
 import { fmtInt } from "../data/summary";
 
+const OK_OPTIONS = [{ value: "all", label: "All" }, { value: "right", label: "Right" }, { value: "wrong", label: "Wrong" }];
 const SETUP_SLUGS = ["L0-off", "L0-on", "L1-off", "L1-on", "L2-off", "L2-on", "L3-off", "L3-on"];
 const PAGE = 40;
+const DEFAULT_Q = "Q008";
+
+/** With no run in the URL, open Q008 at the router's pick for the current settings. */
+function defaultRun(questions: Question[], settings: Settings): { q: string; setup: string } | null {
+  const q = questions.find((x) => x.id === DEFAULT_Q) ?? questions[0];
+  if (!q) return null;
+  const c = choose(q.setups, settings.value, limitBytes(settings), q.draft_scan_bytes);
+  return { q: q.id, setup: setupSlug(q.setups[c.pickIndex ?? 0]) };
+}
 
 export function Results() {
   const load = useQuestions();
   const [params, setParams] = useSearchParams();
-  const qid = params.get("q"), slug = params.get("setup");
+  const [settings] = useSettings();
+  const ready = load.state === "ready" ? load.data.questions : null;
+  const def = useMemo(() => (ready ? defaultRun(ready, settings) : null), [ready, settings]);
+  const qid = params.get("q") ?? def?.q ?? null;
+  const slug = params.get("q") ? params.get("setup") : def?.setup ?? null;
+  useEffect(() => {
+    if (!params.get("q") && def) setParams({ q: def.q, setup: def.setup }, { replace: true });
+  }, [params, def, setParams]);
   return (
     <section className="wrap page">
       <PageHead title="Results" lede={<>What each logged run actually did: the answer, the SQL the agent wrote, and the real
@@ -32,9 +56,8 @@ export function Results() {
 function within(x: number, lo: number, hi: number) { return x >= lo && x <= hi; }
 
 function Detail({ questions, qid, slug }: { questions: Question[]; qid: string | null; slug: string | null }) {
-  if (!qid) {
-    return <p className="empty">Pick a run below, or start on the <Link to="/ask">Ask</Link> page and follow the router's pick here.</p>;
-  }
+  const reduced = useReducedMotion();
+  if (!qid) return null;
   const q = questions.find((x) => x.id === qid);
   const s = q && findSetup(q, slug);
   if (!q || !s) return <p className="empty">No logged run for {qid} at {slug ?? "that setup"}. Pick one below.</p>;
@@ -42,7 +65,10 @@ function Detail({ questions, qid, slug }: { questions: Question[]; qid: string |
   const tokIn = within(r.tokens, s.tokens_range[0], s.tokens_range[1]);
   const usdIn = within(r.est_usd, s.est_usd[1], s.est_usd[2]);
   return (
-    <article className="result" aria-labelledby="result-title">
+    // opening a run unrolls its detail from the top (clip-path), keyed on the run so it replays
+    <motion.article key={`${q.id}-${slug}`} className="result" aria-labelledby="result-title"
+      initial={reduced ? false : { opacity: 0, clipPath: "inset(0 0 100% 0)" }}
+      animate={{ opacity: 1, clipPath: "inset(0 0 0% 0)" }} transition={tween(0.35)}>
       <div className="qcard">
         <span className="label">{q.id} · {s.name} · {q.difficulty} · {q.set === "bank" ? "question bank" : "new question"}</span>
         <h2 id="result-title" className="qcard-q">{q.question}</h2>
@@ -61,7 +87,13 @@ function Detail({ questions, qid, slug }: { questions: Question[]; qid: string |
         </div>
         <div className="panel">
           <span className="label">Actual vs predicted</span>
-          <div className="table-scroll tight"><table className="dtable compact">
+          <div className="cmp-pair">
+            <CompareBars label="Tokens" predicted={s.total_tokens} lo={s.tokens_range[0]} hi={s.tokens_range[1]} actual={r.tokens}
+              fmt={(x) => fmtInt(x)} inRange={tokIn} />
+            <CompareBars label="Est. $" predicted={s.est_usd[0]} lo={s.est_usd[1]} hi={s.est_usd[2]} actual={r.est_usd}
+              fmt={fmtUsd} inRange={usdIn} />
+          </div>
+          <div className="table-scroll tight"><table className="dtable compact small-table">
             <thead><tr><th scope="col" /><th scope="col" className="r">Predicted</th><th scope="col" className="r">Actual</th><th scope="col">In range?</th></tr></thead>
             <tbody>
               <tr><th scope="row">Tokens</th>
@@ -81,9 +113,10 @@ function Detail({ questions, qid, slug }: { questions: Question[]; qid: string |
       </div>
       <div className="panel sql-panel">
         <span className="label">SQL the agent ran{r.sql ? "" : " (none)"}</span>
-        {r.sql ? <pre className="sql"><code>{r.sql}</code></pre> : <p className="field-note">No SQL: the agent declined or every attempt was rejected.</p>}
+        {r.sql ? <motion.pre className="sql" initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+          transition={tween(DUR.slow, 0.15)}><code>{r.sql}</code></motion.pre> : <p className="field-note">No SQL: the agent declined or every attempt was rejected.</p>}
       </div>
-    </article>
+    </motion.article>
   );
 }
 
@@ -94,6 +127,9 @@ function RunTable({ questions, open }: { questions: Question[]; open: (id: strin
   const [setup, setSetup] = useState("all");
   const [ok, setOk] = useState("all");
   const [limit, setLimit] = useState(PAGE);
+  // rows from `start` on are new: only they stagger in (capped), so "Show more" never replays old rows
+  const [start, setStart] = useState(0);
+  const rv = useRevealGroup<HTMLElement>();
   const all = useMemo<Row[]>(() => questions.flatMap((q) => q.setups.map((s) => ({ q, s }))), [questions]);
   const rows = useMemo(() => {
     const t = text.trim().toLowerCase();
@@ -103,33 +139,30 @@ function RunTable({ questions, open }: { questions: Question[]; open: (id: strin
   }, [all, text, setup, ok]);
   const right = rows.filter((r) => r.s.run.correct).length;
   return (
-    <section className="section runs" aria-labelledby="runs-title">
+    <section ref={rv} className="section runs rv" aria-labelledby="runs-title">
       <h2 id="runs-title" className="h3">All logged runs</h2>
       <div className="filters">
         <label className="search inline">
           <span className="sr-only">Search runs</span>
-          <input type="search" value={text} onChange={(e) => { setText(e.target.value); setLimit(PAGE); }} placeholder="Search questions or an id" />
+          <input type="search" value={text} onChange={(e) => { setText(e.target.value); setLimit(PAGE); setStart(0); }} placeholder="Search questions or an id" />
         </label>
         <label className="select"><span className="sr-only">Setup</span>
-          <select value={setup} onChange={(e) => { setSetup(e.target.value); setLimit(PAGE); }}>
+          <select value={setup} onChange={(e) => { setSetup(e.target.value); setLimit(PAGE); setStart(0); }}>
             <option value="all">Every setup</option>
             {SETUP_SLUGS.map((x) => <option key={x} value={x}>{x.replace("-", " reasoning ")}</option>)}
           </select>
         </label>
-        <label className="select"><span className="sr-only">Right or wrong</span>
-          <select value={ok} onChange={(e) => { setOk(e.target.value); setLimit(PAGE); }}>
-            <option value="all">Right and wrong</option><option value="right">Right only</option><option value="wrong">Wrong only</option>
-          </select>
-        </label>
+        <SegmentedControl label="Right or wrong" options={OK_OPTIONS} value={ok} variant="ground"
+          onChange={(v) => { setOk(v); setLimit(PAGE); setStart(0); }} />
       </div>
       <p className="label" aria-live="polite">{fmtInt(rows.length)} runs · {fmtInt(right)} right</p>
       <div className="table-scroll">
         <table className="dtable runs-table">
           <thead><tr><th scope="col">Run</th><th scope="col">Question</th><th scope="col">Setup</th><th scope="col">Result</th>
             <th scope="col" className="r">Tokens</th><th scope="col" className="r">Est. $</th></tr></thead>
-          <tbody>
-            {rows.slice(0, limit).map(({ q, s }) => (
-              <tr key={`${q.id}-${setupSlug(s)}`}>
+          <tbody key={`${setup}|${ok}`} className="rows-in">
+            {rows.slice(0, limit).map(({ q, s }, idx) => (
+              <tr key={`${q.id}-${setupSlug(s)}`} style={{ ["--i" as string]: Math.max(0, Math.min(idx - start, 12)) }}>
                 <td><button type="button" className="row-btn num" onClick={() => open(q.id, setupSlug(s))}
                   aria-label={`Open ${q.id} at ${s.name}`}>{q.id}</button></td>
                 <td className="q-cell">{q.question}</td>
@@ -142,7 +175,7 @@ function RunTable({ questions, open }: { questions: Question[]; open: (id: strin
           </tbody>
         </table>
       </div>
-      {rows.length > limit && <button type="button" className="btn-ghost" onClick={() => setLimit(limit + PAGE * 3)}>Show more ({fmtInt(rows.length - limit)} left)</button>}
+      {rows.length > limit && <button type="button" className="btn-ghost" onClick={() => { setStart(limit); setLimit(limit + PAGE * 3); }}>Show more ({fmtInt(rows.length - limit)} left)</button>}
     </section>
   );
 }

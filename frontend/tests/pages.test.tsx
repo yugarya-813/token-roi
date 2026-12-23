@@ -97,3 +97,27 @@ test("settings: steppers save to this browser and reset restores the defaults", 
   fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
   expect(readSettings()).toEqual(DEFAULTS);
 });
+
+test("results: with no run in the URL, opens Q008 at the router's pick with predicted vs actual bars", async () => {
+  at("/results", <Results />);
+  expect(await screen.findByText("SQL the agent ran")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 2, name: /total payout on auto claims for Texas/ })).toBeInTheDocument();
+  expect(screen.getByText(/^Q008 · L3 reasoning off/)).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /^Tokens: predicted [\d,]+ \(range [\d,]+ to [\d,]+\), actual [\d,]+, (inside|outside) the range$/ })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /^Est\. \$: predicted \$/ })).toBeInTheDocument();
+});
+
+test("ask: the New pill shows only the 20 questions written after training", async () => {
+  at("/ask", <Ask />);
+  await screen.findByRole("searchbox");
+  fireEvent.click(screen.getByRole("radio", { name: "New" }));
+  expect(screen.getByText("20 shown")).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "New" })).toHaveAttribute("aria-checked", "true");
+});
+
+test("settings: a change announces 'Ask page updated'", async () => {
+  at("/settings", <Settings />);
+  fireEvent.click(screen.getByRole("button", { name: "Raise the scan limit" }));
+  expect(await screen.findByText("Ask page updated")).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Block it (default)" })).toHaveAttribute("aria-checked", "true");
+});

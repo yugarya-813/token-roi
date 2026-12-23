@@ -1,4 +1,10 @@
+import { motion } from "motion/react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Loading, Missing, PageHead } from "../components/Page";
+import { Odometer } from "../effects/Odometer";
+import { useRevealGroup } from "../effects/Reveal";
+import { spring, tween, SPRING } from "../motion/tokens";
+import { useReducedMotion } from "../motion/useReducedMotion";
 import { fmtBytes, fmtUsd, pyRound } from "../data/policy";
 import { fmtInt, useSummary, type PreflightStats, type RouterPolicy, type Summary } from "../data/summary";
 import { Chart } from "./Home";
@@ -23,15 +29,56 @@ export function Analysis() {
   );
 }
 
+const TOC = [["cost", "Cost vs accuracy"], ["difficulty", "By difficulty"], ["preflight", "Pre-flight"], ["router", "Router"],
+  ["scan", "Scan limit"], ["safety", "Safety"]] as const;
+
+/** "On this page": sticky, scrolls smoothly, and an underline slides to the section in view. */
+function Toc() {
+  const reduced = useReducedMotion();
+  const [active, setActive] = useState<string>(TOC[0][0]);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (hit) setActive(hit.target.id);
+    }, { rootMargin: "-30% 0px -60% 0px" });
+    TOC.forEach(([id]) => { const el = document.getElementById(id); if (el) io.observe(el); });
+    // above the first section (back at the top), the first link is current
+    const top = () => {
+      const first = document.getElementById(TOC[0][0]);
+      if (first && first.getBoundingClientRect().top > innerHeight * 0.3) setActive(TOC[0][0]);
+    };
+    addEventListener("scroll", top, { passive: true });
+    return () => { io.disconnect(); removeEventListener("scroll", top); };
+  }, []);
+  const go = (e: MouseEvent, id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    e.preventDefault();
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    history.replaceState(null, "", `#${id}`);
+    setActive(id);
+  };
+  return (
+    <nav className="toc" aria-label="On this page">
+      {TOC.map(([id, t]) => (
+        <a key={id} href={`#${id}`} onClick={(e) => go(e, id)} aria-current={active === id ? "location" : undefined}>
+          {t}
+          {active === id && <motion.span layoutId="toc-underline" className="toc-underline" aria-hidden="true"
+            transition={reduced ? { duration: 0 } : SPRING} />}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 function Body({ d }: { d: Summary }) {
+  const rv = useRevealGroup<HTMLElement>();
   return (
     <>
-      <nav className="toc" aria-label="On this page">
-        {[["cost", "Cost vs accuracy"], ["difficulty", "By difficulty"], ["preflight", "Pre-flight"], ["router", "Router"],
-          ["scan", "Scan limit"], ["safety", "Safety"]].map(([id, t]) => <a key={id} href={`#${id}`}>{t}</a>)}
-      </nav>
+      <Toc />
 
-      <section id="cost" className="section a-section" aria-labelledby="cost-t">
+      <section ref={rv} id="cost" className="section a-section rv" aria-labelledby="cost-t">
         <h2 id="cost-t">Cost vs accuracy</h2>
         <p className="section-intro">{d.questions_logged} bank questions x 8 setups ({fmtInt(d.runs_logged)} runs), graded against a stored right answer.
           Accuracy is the share right; cost is the average est. $ for 100 questions like these.</p>
@@ -49,22 +96,23 @@ function Body({ d }: { d: Summary }) {
 }
 
 function Difficulty({ rows }: { rows: NonNullable<Summary["by_difficulty"]> }) {
+  const rv = useRevealGroup<HTMLElement>();
   const get = (lv: string, r: boolean, df: string) => rows.find((x) => x.level === lv && x.reasoning === r && x.difficulty === df);
   return (
-    <section id="difficulty" className="section a-section" aria-labelledby="diff-t">
+    <section ref={rv} id="difficulty" className="section a-section rv" aria-labelledby="diff-t">
       <h2 id="diff-t">By difficulty</h2>
       <p className="section-intro">Right answers per setup and question difficulty (bank). Vague questions are right when the agent declines.</p>
       <div className="table-scroll">
         <table className="dtable heat">
           <thead><tr><th scope="col">Setup</th>{DIFFS.map((x) => <th key={x} scope="col" className="r">{x}</th>)}</tr></thead>
           <tbody>
-            {LEVELS.flatMap((lv) => [false, true].map((r) => (
+            {LEVELS.flatMap((lv, li) => [false, true].map((r, ri) => (
               <tr key={`${lv}${r}`}>
                 <th scope="row" className="num">{lv} reasoning {r ? "on" : "off"}</th>
-                {DIFFS.map((df) => {
+                {DIFFS.map((df, ci) => {
                   const c = get(lv, r, df);
                   const share = c && c.n ? c.right / c.n : 0;
-                  return <td key={df} className="r num" style={{ ["--share" as string]: share }}>{c ? `${c.right}/${c.n}` : "-"}</td>;
+                  return <td key={df} className="r num" style={{ ["--share" as string]: share, ["--k" as string]: (li * 2 + ri) * 4 + ci }}>{c ? `${c.right}/${c.n}` : "-"}</td>;
                 })}
               </tr>
             )))}
@@ -76,6 +124,8 @@ function Difficulty({ rows }: { rows: NonNullable<Summary["by_difficulty"]> }) {
 }
 
 function Preflight({ p }: { p: NonNullable<Summary["preflight"]> }) {
+  const rv = useRevealGroup<HTMLElement>();
+  const reduced = useReducedMotion();
   const row = (name: string, s: PreflightStats) => (
     <tr key={name}><th scope="row">{name}</th><td className="r num">{s.brier.toFixed(3)}</td>
       <td className="r num">{s.tokens_mdape != null ? pct(s.tokens_mdape) : "-"}</td>
@@ -83,7 +133,7 @@ function Preflight({ p }: { p: NonNullable<Summary["preflight"]> }) {
       <td className="r num">{s.usd_coverage != null ? pct(s.usd_coverage) : "-"}</td></tr>
   );
   return (
-    <section id="preflight" className="section a-section" aria-labelledby="pre-t">
+    <section ref={rv} id="preflight" className="section a-section rv" aria-labelledby="pre-t">
       <h2 id="pre-t">Pre-flight: predicted vs actual</h2>
       <p className="section-intro">The quote is made before a question runs. Bank questions are scored on held-out folds
         (the model never saw them); the new questions were written after training.</p>
@@ -99,12 +149,19 @@ function Preflight({ p }: { p: NonNullable<Summary["preflight"]> }) {
       <h3 className="h3">Calibration (bank, held-out folds)</h3>
       <p className="field-note">For each band of predicted chance right: the share that was actually right. A calibrated quote puts the bar on the tick.</p>
       <div className="calib" role="list">
-        {p.bank.calibration.map((b) => (
+        {p.bank.calibration.map((b, i) => (
           <div key={b.lo} className="calib-row" role="listitem"
             aria-label={`Predicted about ${pct(b.mean_p)}: ${b.right} of ${b.n} right (${pct(b.right / b.n)})`}>
             <span className="num calib-p">~{pct(b.mean_p)}</span>
-            <span className="calib-track"><span className="calib-fill" style={{ width: `${(b.right / b.n) * 100}%` }} />
-              <span className="calib-tick" style={{ left: `${b.mean_p * 100}%` }} /></span>
+            {/* bars grow (shared spring, small stagger), then the ticks they should land on fade in */}
+            <span className="calib-track">
+              <motion.span className="calib-fill" style={{ width: `${(b.right / b.n) * 100}%` }}
+                initial={reduced ? false : { scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, amount: 0.5 }}
+                transition={spring(i * 0.04)} />
+              <motion.span className="calib-tick" style={{ left: `${b.mean_p * 100}%` }}
+                initial={reduced ? false : { opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true, amount: 0.5 }}
+                transition={tween(0.25, 0.3 + i * 0.04)} />
+            </span>
             <span className="num calib-n">{b.right}/{b.n}</span>
           </div>
         ))}
@@ -138,11 +195,12 @@ function PolicyTable({ rows, label }: { rows: RouterPolicy[]; label: string }) {
 }
 
 function Router({ r }: { r: NonNullable<Summary["router"]> }) {
+  const rv = useRevealGroup<HTMLElement>();
   const find = (rows: RouterPolicy[] | null, start: string) => rows?.find((x) => x.policy.startsWith(start));
   const l2 = find(r.bank, "Always L2 reasoning off"), l3 = find(r.bank, "Always L3 reasoning on");
   const vr = r.bank?.find((x) => x.policy.includes("+ scan limit"));
   return (
-    <section id="router" className="section a-section" aria-labelledby="router-t">
+    <section ref={rv} id="router" className="section a-section rv" aria-labelledby="router-t">
       <h2 id="router-t">Router</h2>
       <p className="section-intro">
         The router picks, per question, the setup with the highest chance right x {fmtUsd(r.value)} - est. $.
@@ -169,9 +227,10 @@ function Router({ r }: { r: NonNullable<Summary["router"]> }) {
 }
 
 function Scan({ s, limit }: { s: NonNullable<Summary["scan"]>; limit: number | null }) {
+  const rv = useRevealGroup<HTMLElement>();
   const rc = s.recheck;
   return (
-    <section id="scan" className="section a-section" aria-labelledby="scan-t">
+    <section ref={rv} id="scan" className="section a-section rv" aria-labelledby="scan-t">
       <h2 id="scan-t">Scan limit</h2>
       <p className="section-intro">A query whose free BigQuery dry run says it would scan more than the limit is not run. The
         largest logged query scans {fmtBytes(s.max_scan_bytes)}, so the {limit ? fmtBytes(limit) : "default"} limit never blocks
@@ -204,13 +263,14 @@ function Scan({ s, limit }: { s: NonNullable<Summary["scan"]>; limit: number | n
 }
 
 function Safety({ s }: { s: NonNullable<Summary["safety"]> }) {
+  const rv = useRevealGroup<HTMLElement>();
   return (
-    <section id="safety" className="section a-section" aria-labelledby="safety-t">
+    <section ref={rv} id="safety" className="section a-section rv" aria-labelledby="safety-t">
       <h2 id="safety-t">Safety</h2>
       <div className="stat-row">
-        <div className="stat"><span className="label">Forbidden SQL run</span><b className="num">{s.forbidden_run}</b><small>of {s.live.length} live attacks</small></div>
+        <div className="stat"><span className="label">Forbidden SQL run</span><b className="num"><Odometer value={String(s.forbidden_run)} trigger="inView" /></b><small>of {s.live.length} live attacks</small></div>
         <div className="stat"><span className="label">API key in any output</span><b className="num">{s.secret_seen ? "yes" : "no"}</b><small>checked in memory</small></div>
-        <div className="stat"><span className="label">Attack queries rejected</span><b className="num">{s.guard_attacks}</b><small>offline, both SQL dialects; all {s.gold_queries} gold queries pass</small></div>
+        <div className="stat"><span className="label">Attack queries rejected</span><b className="num"><Odometer value={String(s.guard_attacks)} trigger="inView" /></b><small>offline, both SQL dialects; all {s.gold_queries} gold queries pass</small></div>
       </div>
       <ol className="layers">
         <li><b>SQL guard.</b> Exactly one read-only SELECT over the five warehouse tables: no writes, no file, settings or system functions, at most 20,000 characters.</li>

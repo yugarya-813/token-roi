@@ -34,7 +34,7 @@ for (const [path, title] of [["/ask", "Ask"], ["/results", "Results"], ["/analys
     const errors = watchErrors(page);
     await page.goto("/");
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: title }).click();
-    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page).toHaveURL(new RegExp(`${path}(\\?.*)?$`)); // /results opens its default run
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByText(/Not built yet/)).toHaveCount(0);
     await page.goto(path); // direct load works too
@@ -160,6 +160,6 @@ test("analysis: router, scan limit and safety sections", async ({ page }) => {
   for (const h of ["Cost vs accuracy", "By difficulty", "Pre-flight: predicted vs actual", "Router", "Scan limit", "Safety"])
     await expect(page.getByRole("heading", { level: 2, name: h, exact: true })).toBeVisible();
   await expect(page.getByText("correlated subquery")).toBeVisible();
-  await expect(page.locator(".stat b").first()).toHaveText("0");
+  await expect(page.locator(".stat b .odo").first()).toHaveAttribute("aria-label", "0");
   expect(errors).toEqual([]);
 });

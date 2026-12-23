@@ -10,6 +10,12 @@ Motion rules for the site, and effects saved for screens that aren't built yet.
   about 2.5% overshoot, settled in about 440 ms, never wobbly. `frontend/tests/motion.test.ts` checks it.
 - Documented SVG exceptions: `CheckDraw` and the trend-line draw-in animate `pathLength`;
   the trend line's shape (`d`) moves to new values on the spring when the reasoning setting changes.
+- Documented non-transform exceptions on the site pages: the Results detail opens with a `clip-path`
+  reveal; the Analysis best-value row's tint draws in with `background-size` (one row, paint only).
+- Staggers are capped: rows and cells step 15-30 ms and stop growing after 12 steps, so a list never waits.
+- No layout shift: the first render waits (at most 800 ms in all) for the three web fonts and
+  `summary.json`, `main` is at least one screen tall, and the home meter reserves its trend-line and text
+  space. `frontend/e2e/polish.spec.ts` checks layout shift on every page.
 - Every effect has a `prefers-reduced-motion` fallback that shows the final state
   (`useReducedMotion` in `frontend/src/motion/useReducedMotion.ts`).
 - Nothing loops forever. Nothing moves unless the user acted or it is the first load.
@@ -32,6 +38,30 @@ Motion rules for the site, and effects saved for screens that aren't built yet.
 | Dark-mode ink wipe | `InkThemeToggle` | nav |
 | Origin-aware menu | `OriginMenu` | mobile nav |
 | Skeleton handoff | `SkeletonHandoff` | results chart |
+
+## Built (site pages)
+| Effect | Component | Where |
+|---|---|---|
+| Route enter: fade + 8px rise, no exit | `PageTransition` | every route (`App.tsx`) |
+| Page head fade-up with a small stagger | `useReveal` in `Reveal.tsx` | `PageHead` |
+| Section children fade up once in view (CSS, one observer per section) | `useRevealGroup` + `.rv` | Analysis sections, Results run list, Settings panels |
+| Nav underline slides to the active tab (spring, shared layout) | `Nav.tsx` | desktop nav |
+| Quote numbers roll on a new question | `Odometer` | Ask quote table |
+| Rows stagger in on a new question (CSS keyframes, no remount) | `.quote-table[data-round]` | Ask quote table |
+| Router-pick highlight slides to its row (y + scaleY, spring) | `PickHighlight` in `pages/Ask.tsx` | Ask quote table |
+| Verdict ticket prints in; the stamp lands (spring) | `VerdictTicket` in `pages/Ask.tsx` | Ask |
+| Router steps 1-4 tick in like a checklist | `RouterPanel` in `pages/Ask.tsx` | Ask |
+| Search results enter and leave with layout animation | `AnimatePresence` + `layout="position"` | Ask picker |
+| Tab pill glide, small variants | `SegmentedControl` (`variant`) | Ask set filter, Results right/wrong, Settings block/run |
+| Run detail unrolls (clip-path); SQL fades in | `Detail` in `pages/Results.tsx` | Results |
+| Predicted vs actual bars grow side by side, range band fades in | `CompareBars` | Results |
+| New rows stagger in (only new ones, capped) | `.rows-in` | Results run table |
+| Calibration bars grow, then the ticks fade in | `pages/Analysis.tsx` | Analysis |
+| Heat cells fade up row by row; best-value row tint draws in | `.rv .heat`, `.rv tr[data-pick]` | Analysis |
+| Safety numbers count up once in view | `Odometer` | Analysis |
+| "On this page": smooth scroll, underline slides to the section in view | `Toc` in `pages/Analysis.tsx` | Analysis |
+| Press on +/- ; values roll; reset rolls back | `StepBtn`, `Odometer` | Settings |
+| One "Ask page updated" toast after a change | `Toast` | Settings |
 
 ## Saved for later
 ### Button to progress (Ask page)
