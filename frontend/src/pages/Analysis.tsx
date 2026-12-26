@@ -1,13 +1,13 @@
 import { motion } from "motion/react";
 import { useEffect, useState, type MouseEvent } from "react";
 import { Loading, Missing, PageHead, usePageTitle } from "../components/Page";
+import { CostScatter } from "../effects/CostScatter";
 import { Odometer } from "../effects/Odometer";
 import { useRevealGroup } from "../effects/Reveal";
 import { spring, tween, SPRING } from "../motion/tokens";
 import { useReducedMotion } from "../motion/useReducedMotion";
 import { fmtBytes, fmtUsd, pyRound } from "../data/policy";
 import { fmtInt, useSummary, type PreflightStats, type RouterPolicy, type Summary } from "../data/summary";
-import { Chart } from "./Home";
 
 const REPO = "https://github.com/yugarya-813/token-roi/blob/main";
 const DIFFS = ["easy", "medium", "hard", "vague"];
@@ -83,7 +83,7 @@ function Body({ d }: { d: Summary }) {
         <h2 id="cost-t">Cost vs accuracy</h2>
         <p className="section-intro">{d.questions_logged} bank questions x 8 setups ({fmtInt(d.runs_logged)} runs), graded against a stored right answer.
           Accuracy is the share right; cost is the average est. $ for 100 questions like these.</p>
-        <Chart data={d} />
+        {d.budget && <CostScatter setups={d.budget.setups} />}
       </section>
 
       {d.by_difficulty && <Difficulty rows={d.by_difficulty} />}
