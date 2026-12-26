@@ -1,41 +1,60 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { Loading, Mark, Missing, PageHead, SettingsLine, usePageTitle } from "../components/Page";
-import { choose, fmtBytes, fmtUsd, pyRound, quoteVerdicts, runCheck, type Verdict } from "../data/policy";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Loading, Missing, PageHead, SettingsLine, usePageTitle } from "../components/Page";
+import { QuoteTable, VerdictTicket } from "../components/Quote";
+import { TypedQuote } from "../components/TypedQuote";
+import { isTypedHash, TYPED_HASH } from "../data/estimator";
+import { choose, fmtBytes, fmtUsd, quoteVerdicts, runCheck } from "../data/policy";
 import { setupSlug, showAnswer, useQuestions, type QSetup, type Question } from "../data/questions";
 import { limitBytes, useSettings, type Settings } from "../data/settings";
 import { fmtInt } from "../data/summary";
-import { Odometer } from "../effects/Odometer";
 import { SegmentedControl } from "../effects/SegmentedControl";
-import { DUR, SPRING, spring, tween } from "../motion/tokens";
+import { DUR, tween } from "../motion/tokens";
 import { useReducedMotion } from "../motion/useReducedMotion";
 
 const SETS = [{ value: "all", label: "All" }, { value: "bank", label: "Bank" }, { value: "unseen", label: "New" }];
 const DIFFS = ["all", "easy", "medium", "hard", "vague"];
-const pct = (x: number) => `${pyRound(x * 100)}%`;
+
+const MODES = [{ value: "logged", label: "Logged questions" }, { value: "typed", label: "Type your own" }];
 
 export function Ask() {
-  const load = useQuestions();
   const [settings] = useSettings();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const { hash, search } = useLocation();
+  const navigate = useNavigate();
+  const typed = isTypedHash(hash);
   const qid = params.get("q") ?? "Q008";
-  usePageTitle(`Ask ${qid}`);
+  usePageTitle(typed ? "Price your question" : `Ask ${qid}`);
   return (
     <section className="wrap page">
-      <PageHead title="Ask" lede={<>Pick a question and read its fare before it runs: predicted tokens, est. cost and chance
-        right for all 8 setups, the worth-it verdict, the router's pick and the scan check. Then see what that run actually did.</>}>
-        <p className="notice">
-          <span className="label">Static site</span>
-          This site has no backend and no API key, so it can't run new questions. Pick one of the 120 logged questions;
-          its quote and result are replayed from the logs. To ask your own, run <code>python -m router.run "your question" --run</code> locally.
-        </p>
-      </PageHead>
+      <PageHead title="Ask" lede={<>Read a question's fare before it runs: predicted tokens and est. cost for all 8 setups, and
+        whether the extra tokens are worth it. Pick a logged question to also see what its run really did, or type your own
+        to get the price only.</>} />
+      <div className="ask-mode">
+        <SegmentedControl label="Kind of question" options={MODES} value={typed ? "typed" : "logged"} variant="ground"
+          onChange={(m) => navigate({ search, hash: m === "typed" ? TYPED_HASH : "" })} />
+      </div>
+      {typed ? <TypedQuote settings={settings} /> : <Logged qid={qid} settings={settings} />}
+    </section>
+  );
+}
+
+function Logged({ qid, settings }: { qid: string; settings: Settings }) {
+  const load = useQuestions();
+  const [, setParams] = useSearchParams();
+  return (
+    <>
+      <p className="notice">
+        <span className="label">Logged: price and real result</span>
+        This site has no backend and no API key, so it can't run new questions. These 120 were run before; each quote and
+        result is replayed from the logs. To run your own, use <code>python -m router.run "your question" --run</code> locally.
+      </p>
       {load.state === "loading" ? <Loading what="the logged questions" /> : load.state === "missing" ? <Missing file="questions.json" /> : (
         <AskBody questions={load.data.questions} qid={qid} settings={settings} draftCost={load.data.draft_cost_usd}
           onPick={(id) => setParams({ q: id }, { replace: false })} />
       )}
-    </section>
+    </>
   );
 }
 
@@ -128,99 +147,16 @@ function Quote({ q, settings, draftCost }: { q: Question; settings: Settings; dr
   return (
     <>
       <div className="quote-wrap">
-        <div className="table-scroll quote-scroll">
-          <PickHighlight index={choice.pickIndex} watch={q.id} />
-          <table className="dtable quote-table" data-round={round % 2 ? "a" : "b"}>
-            <caption className="sr-only">Pre-flight quote for {q.id}: every setup, predicted before running</caption>
-            <thead>
-              <tr><th scope="col">Setup</th><th scope="col" className="r">Tokens</th><th scope="col" className="r">Est. $ / 100 q</th>
-                <th scope="col" className="r">Chance right</th><th scope="col">vs L0 off</th></tr>
-            </thead>
-            <tbody>
-              {q.setups.map((s, i) => {
-                const v = verdicts[i];
-                return (
-                  <tr key={s.name} data-pick={choice.pickIndex === i || undefined} data-sel={shownIdx === i || undefined}
-                    style={{ ["--i" as string]: i }}>
-                    <th scope="row">
-                      <button type="button" className="row-btn" aria-pressed={shownIdx === i} onClick={() => setSel(i)}>
-                        {s.name}
-                      </button>
-                      {choice.pickIndex === i && <span className="pick-tag">router pick</span>}
-                    </th>
-                    <td className="r num"><Odometer value={fmtInt(s.total_tokens)} /><small>{fmtInt(s.tokens_range[0])}–{fmtInt(s.tokens_range[1])}</small></td>
-                    <td className="r num"><Odometer value={fmtUsd(s.est_usd[0] * 100)} /><small>{fmtUsd(s.est_usd[1] * 100)}–{fmtUsd(s.est_usd[2] * 100)}</small></td>
-                    <td className="r num"><Odometer value={pct(s.chance_right[0])} /><small>{pct(s.chance_right[1])}–{pct(s.chance_right[2])}</small></td>
-                    <td>{v ? <span className={`vlabel tone-${v.color}`}>{v.label}</span> : <span className="vlabel tone-base">Baseline</span>}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <VerdictTicket key={`${q.id}-${shownIdx}`} s={shown} v={verdicts[shownIdx]} isPick={choice.pickIndex === shownIdx} value={settings.value} />
+        <QuoteTable setups={q.setups} verdicts={verdicts} pick={choice.pickIndex} pickTag="router pick" selected={shownIdx}
+          onSelect={setSel} watch={q.id} round={round % 2 ? "a" : "b"} accuracyHead="Chance right"
+          caption={`Pre-flight quote for ${q.id}: every setup, predicted before running`} />
+        <VerdictTicket key={`${q.id}-${shownIdx}`} s={shown} v={verdicts[shownIdx]} pickTag={choice.pickIndex === shownIdx ? "router pick" : null} value={settings.value} />
       </div>
       <p className="footnote">Ranges: 10th–90th percentile of the prediction. Est. $ = predicted tokens x public paid
         price; no money was spent. Tap a setup to read its verdict.</p>
       <RouterPanel key={`${q.id}-${choice.pickIndex}-${settings.value}-${settings.maxScanMb}-${settings.onUnchecked}`}
         q={q} settings={settings} choice={choice} draftCost={draftCost} />
     </>
-  );
-}
-
-/** One amber highlight behind the quote table that slides (spring) to the router's pick row. */
-function PickHighlight({ index, watch }: { index: number | null; watch: string }) {
-  const reduced = useReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState<{ y: number; h: number } | null>(null);
-  useLayoutEffect(() => {
-    const table = ref.current?.parentElement?.querySelector("table");
-    if (!table) return;
-    const place = () => {
-      const row = index == null ? null : table.tBodies[0]?.rows[index];
-      setBox(row ? { y: row.offsetTop, h: row.offsetHeight } : null);
-    };
-    place();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(place);
-    ro.observe(table);
-    return () => ro.disconnect();
-  }, [index, watch]);
-  const first = useRef(true);
-  const instant = reduced || first.current;
-  useEffect(() => { if (box) first.current = false; }, [box]);
-  return (
-    <motion.div ref={ref} className="pick-glow" aria-hidden="true" initial={false}
-      animate={{ y: box?.y ?? 0, scaleY: box?.h ?? 1, opacity: box ? 1 : 0 }}
-      transition={instant ? { duration: 0 } : SPRING} />
-  );
-}
-
-function VerdictTicket({ s, v, isPick, value }: { s: QSetup; v: Verdict | null; isPick: boolean; value: number }) {
-  const reduced = useReducedMotion();
-  return (
-    // the ticket prints in (slide and settle); the stamp lands with a small spring
-    <motion.aside className="ticket ticket-side" aria-live="polite" aria-label="Verdict"
-      initial={reduced ? false : { opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={SPRING}>
-      <span className="label">{s.name}{isPick ? " · router pick" : ""}</span>
-      {!v ? (
-        <>
-          <div className="ticket-head tone-base"><Mark color="base" /><span className="ticket-verdict">Baseline fare</span></div>
-          <p>L0 without reasoning is the cheapest setup; every other setup is compared with it.</p>
-        </>
-      ) : (
-        <>
-          <div className={`ticket-head tone-${v.color}`}><Mark color={v.color} play={s.name} />
-            <motion.span className="ticket-verdict stamp" initial={reduced ? false : { scale: 1.06, opacity: 0.4 }}
-              animate={{ scale: 1, opacity: 1 }} transition={spring(0.08)}>{v.label}</motion.span></div>
-          <p>{v.sentence}</p>
-          <div className="ticket-rows">
-            <div><span>Value of a right answer</span><b>{fmtUsd(value)}</b></div>
-            {v.tokens_per_extra_right != null && <div><span>Tokens per extra right answer</span><b>{fmtInt(v.tokens_per_extra_right)}</b></div>}
-          </div>
-        </>
-      )}
-    </motion.aside>
   );
 }
 

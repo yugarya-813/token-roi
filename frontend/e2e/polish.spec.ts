@@ -64,7 +64,7 @@ test("results: with no run selected, opens Q008 at the router pick", async ({ pa
   expect(errors).toEqual([]);
 });
 
-for (const path of ["/", "/ask?q=Q008", "/results?q=Q008&setup=L3-off", "/analysis", "/budget", "/settings"]) {
+for (const path of ["/", "/ask?q=Q008", "/ask#own=How%20many%20claims%20in%202025%3F", "/results?q=Q008&setup=L3-off", "/analysis", "/budget", "/settings"]) {
   test(`no layout shift while ${path} loads and scrolls`, async ({ page }) => {
     const errors = errorsOf(page);
     await page.addInitScript(() => {
@@ -137,7 +137,7 @@ test("analysis: 'On this page' scrolls to a section and marks it current", async
   await expect(toc.getByRole("link", { name: "Cost vs accuracy" })).toHaveAttribute("aria-current", "location");
 });
 
-for (const path of ["/", "/ask?q=Q086", "/results", "/analysis", "/budget", "/settings"]) {
+for (const path of ["/", "/ask?q=Q086", "/ask#own=How%20many%20claims%20in%202025%3F", "/results", "/analysis", "/budget", "/settings"]) {
   test(`mobile 390px: ${path} never scrolls sideways`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);

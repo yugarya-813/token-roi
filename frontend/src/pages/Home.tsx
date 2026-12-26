@@ -87,7 +87,8 @@ function Hero({ data, missing }: { data: Summary | null; missing: boolean }) {
             See the results
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M4 10l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
           </MagneticButton>
-          <p>Tokens, est. cost and chance right per context level, priced against the extra right answers they buy, before anything runs.</p>
+          <p>Tokens, est. cost and chance right per context level, priced against the extra right answers they buy, before anything runs.{" "}
+            <Link to="/ask#own" className="btn-link">Price your own question</Link></p>
         </div>
 
         <div className="basis">
@@ -122,7 +123,7 @@ function Readout({ label, value, delta, note, spark, className = "" }: {
   );
 }
 
-function TickRule({ tokens, baseline }: { tokens: number; baseline: number }) {
+export function TickRule({ tokens, baseline }: { tokens: number; baseline: number }) {
   const narrow = useNarrow();
   const per = narrow ? TICK_TOKENS * 2 : TICK_TOKENS; // phones: 50 wider ticks instead of 100 hairlines
   const count = narrow ? TICKS / 2 : TICKS;
