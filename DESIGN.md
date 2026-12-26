@@ -238,6 +238,15 @@ Character: a quiet top rail. Brand in display caps 22px with "ROI" in accent tex
 ### Results chart
 Character: a printed tally. Rows over hairline rules: level name in display caps, paired 14px bars on Panel Black tracks (Text for reasoning off, amber for reasoning on), mono percentages and est. $ with "n =" beneath each. The chart is revealed by its own skeleton band sweeping across, not swapped in. A mono pill "Grid in progress, n = X of Y runs" states the sample size.
 
+### Question wall
+Character: a lamp board. One nearly square tile (3px radius) per bank question, grouped by difficulty; every tile is the same size. Lit amber means right, a hollow strong-rule outline means wrong, so amber still means "counting". Hover and focus use a Text outline and name the question below the wall. 20 columns on wide screens, 10 on phones.
+
+### Budget inputs and table
+The housing panel holds a mono volume field, a log-scale slider (amber fill, Paper knob) and the tariff and flag controls. The table reuses the results bars: Text for every setup, amber only for the one you run today. "Best value" is an outlined tag, not amber, because it is not the active row.
+
+### SQL comparison
+Changed lines carry a sign and weight: amber "+" on a faint amber tint for added, muted "-" for removed. No green or red.
+
 ### Stub panel and empty state
 The stub routes reuse the Display headline, an 19px Muted lede, and a housing-black panel (14px radius, 28px padding) listing what is planned. Missing data shows a dashed strong-rule box with the exact command to run in mono.
 

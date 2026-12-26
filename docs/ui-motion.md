@@ -12,6 +12,7 @@ Motion rules for the site, and effects saved for screens that aren't built yet.
   the trend line's shape (`d`) moves to new values on the spring when the reasoning setting changes.
 - Documented non-transform exceptions on the site pages: the Results detail opens with a `clip-path`
   reveal; the Analysis best-value row's tint draws in with `background-size` (one row, paint only).
+- The tab pill's `border-radius` is corrected for its `scaleX` on every frame, so its corners stay round.
 - Staggers are capped: rows and cells step 15-30 ms and stop growing after 12 steps, so a list never waits.
 - No layout shift: the first render waits (at most 800 ms in all) for the three web fonts and
   `summary.json`, `main` is at least one screen tall, and the home meter reserves its trend-line and text
@@ -37,6 +38,7 @@ Motion rules for the site, and effects saved for screens that aren't built yet.
 | Magnetic button (one button only) | `MagneticButton` | hero "See the results" |
 | Dark-mode ink wipe | `InkThemeToggle` | nav |
 | Origin-aware menu | `OriginMenu` | mobile nav |
+| Question wall: changed tiles fill or empty in one 360 ms wave; climbs L0, L1, L2 once when seen, stops at a touch | `QuestionWall` | results |
 | Skeleton handoff | `SkeletonHandoff` | results chart |
 
 ## Built (site pages)
@@ -60,6 +62,8 @@ Motion rules for the site, and effects saved for screens that aren't built yet.
 | Heat cells fade up row by row; best-value row tint draws in | `.rv .heat`, `.rv tr[data-pick]` | Analysis |
 | Safety numbers count up once in view | `Odometer` | Analysis |
 | "On this page": smooth scroll, underline slides to the section in view | `Toc` in `pages/Analysis.tsx` | Analysis |
+| Changed SQL lines slide in; shared lines stay put | `SqlDiff` | Results "What changed" |
+| Monthly numbers roll, cost bars grow once, the advice ticket prints in when the advice changes | `Odometer`, `pages/Budget.tsx` | Budget |
 | Press on +/- ; values roll; reset rolls back | `StepBtn`, `Odometer` | Settings |
 | One "Ask page updated" toast after a change | `Toast` | Settings |
 

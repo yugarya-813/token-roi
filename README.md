@@ -4,7 +4,7 @@ Know what an AI data query will cost, and whether it's worth it, before it runs.
 
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/react-19-149ECA?logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-457%20backend%20%2B%20118%20frontend%20passing-2EA043)
+[![Tests](https://github.com/yugarya-813/token-roi/actions/workflows/tests.yml/badge.svg)](https://github.com/yugarya-813/token-roi/actions/workflows/tests.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **Live site:** [token-roi.vercel.app](https://token-roi.vercel.app) · **Write-up:** [docs/writeup.md](docs/writeup.md) · **Full results:** [docs/results.md](docs/results.md)
@@ -93,6 +93,8 @@ flowchart LR
 - **Pre-flight estimate.** Before running, it predicts tokens, est. $ and chance right per setup,
   each with a range. It uses only what is known up front: question text, exact prompt token counts,
   and a cheap draft SQL with a free BigQuery dry run.
+- **Verdict.** A richer setup is "worth it" when each extra right answer costs less than 80% of what
+  a right answer is worth to you (default $1.00).
 - **Router and scan limit.** The router picks the setup with the highest expected value for what a
   right answer is worth to you. A query whose free dry run says it would scan more than the limit
   (default 1 GB) is not run, and neither is a query whose scan cannot be checked.
@@ -110,8 +112,6 @@ flowchart LR
 
 Brier score: 0 is perfect; always guessing the overall share right scores 0.215. Calibration chart:
 [docs/figures/calibration.png](docs/figures/calibration.png).
-- **Verdict.** A richer setup is "worth it" when its est. cost per extra right answer is below
-  what a right answer is worth to you (default $1.00).
 
 ## Methodology
 
@@ -125,7 +125,6 @@ Brier score: 0 is perfect; always guessing the overall share right scores 0.215.
 | Paired tests | McNemar's exact test, question by question, for each pair of setups |
 | Pre-flight check | 5-fold cross-validation grouped by question, so a question's 8 setups are never split across training and test |
 | Unseen test | 20 new questions written after training (6 easy, 8 medium, 4 hard, 2 vague), run at all 8 setups: 160 runs. Gold answers from SQL on DuckDB; 17 re-run on BigQuery and agreed (1 over the scan cap, 2 vague with no SQL) |
-
 | Router test | Each policy replayed on the logged run of the setup it picks: bank questions with out-of-fold predictions, unseen questions with the saved model. 0 extra LLM calls. Results: [docs/results.md](docs/results.md#router-and-scan-limit-phase-8) |
 | Safety test | 65 attack queries against the SQL guard and the engines, an injected fake model that obeys every attack (offline), and 12 hostile questions through the real agent and model (17 LLM calls). Results: [docs/results.md](docs/results.md#safety-phase-9) |
 
@@ -143,15 +142,22 @@ The site is static: every number on it comes from files written by `python scrip
 (`frontend/public/data/summary.json` and `questions.json`). The router and the worth-it verdict are
 ported to TypeScript and checked against Python on 84 fixed cases.
 
+- **Home.** The fare meter for one sample question, and the question wall: one tile per bank question,
+  filled when the chosen setup got it right. Going from L1 to L2 fills 61 tiles and empties none.
 - **Ask.** Pick one of the 120 logged questions and read its quote for all 8 setups: tokens,
   est. $ and chance right with ranges, the worth-it verdict, the router's pick, the scan check
   before and at run time, and the logged result.
-- **Results.** One run's answer, the SQL the agent wrote, and actual vs predicted tokens and est. $;
-  below it, all 960 logged runs, searchable.
+- **Results.** One run's answer, the SQL the agent wrote, and actual vs predicted tokens and est. $.
+  "What changed" compares it with another setup on the same question: both answers, the changed SQL
+  lines and the business rules the question tests. Below it, all 960 logged runs, searchable.
 - **Analysis.** Cost vs accuracy, accuracy by difficulty, pre-flight calibration, the router and
   scan-limit tables, and the safety results.
+- **Budget.** Set your questions a month and the setup you run today; it shows the est. $ and right
+  answers a month at all 8 setups, and whether moving to the best-value one pays. Shareable by link.
 - **Settings.** What a right answer is worth, the scan limit, and whether a query whose scan can't
   be checked runs. Saved in the browser; changing them changes the router's pick on Ask.
+
+![The question wall: 100 tiles, 97 filled at L2 without reasoning](docs/images/wall-dark.png)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ask-dark.png">
