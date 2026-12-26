@@ -370,7 +370,7 @@ def render(R: dict) -> str:
          "logged run. Bank questions use out-of-fold predictions (the model never saw the question it routes); "
          "unseen questions use the saved model.", "",
          f"- **Value router** (default, `config.yaml` `router.rule: value`): per question, the setup with the highest "
-         f"expected value, predicted chance right x value of a right answer (${R['value']:.2f}) - predicted est. $. "
+         f"expected value, predicted chance right x value of a right answer (${R['value']:.2f}), minus the predicted estimated cost. "
          "This is the worth-it verdict's trade-off applied per question.",
          f"- **Threshold router** (Phase 7): the cheapest setup predicted at least {R['threshold']:.0%} right.",
          f"- **Scan limit** (default {fmt_bytes(R['limit'])}): a query whose free BigQuery dry run says it would scan "

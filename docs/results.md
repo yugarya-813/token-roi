@@ -251,7 +251,7 @@ With 20 questions every number here has a wide range (one question = 5 points of
 
 Generated 2026-12-22 by `scripts/eval_router.py` from the logged runs and the pre-flight predictions (0 LLM calls). Code: `router/`. Each policy picks one setup per question; its outcome is that setup's logged run. Bank questions use out-of-fold predictions (the model never saw the question it routes); unseen questions use the saved model.
 
-- **Value router** (default, `config.yaml` `router.rule: value`): per question, the setup with the highest expected value, predicted chance right x value of a right answer ($1.00) - predicted est. $. This is the worth-it verdict's trade-off applied per question.
+- **Value router** (default, `config.yaml` `router.rule: value`): per question, the setup with the highest expected value, predicted chance right x value of a right answer ($1.00), minus the predicted estimated cost. This is the worth-it verdict's trade-off applied per question.
 - **Threshold router** (Phase 7): the cheapest setup predicted at least 90% right.
 - **Scan limit** (default 1.0 GB): a query whose free BigQuery dry run says it would scan more is not run. Before running, the router only knows the draft SQL's scan (one per question) and blocks the whole question; at run time the real SQL's dry run decides (`agent/run.py`, `max_scan_bytes`).
 - **Pre-flight cost:** a router needs a quote first: 1 draft SQL call (about est. $0.00083 per question) plus a token count. Fixed setups skip it. The "+ pre-flight" column adds it.

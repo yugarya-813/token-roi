@@ -41,7 +41,8 @@ From 800 logged runs (100 questions x 8 setups, model `gemini-3.5-flash-lite`). 
   better). L2 without reasoning still came out ahead there: 19/20 right for est. $0.14 per 100
   questions, against 18/20 for est. $0.49 for always L3 with reasoning.
 - **A per-question router does not pay off here.** Routing each question to the setup with the best
-  expected value (chance right x $1.00 - est. $), with the 1 GB scan limit on, got 96/100 right for
+  expected value (chance right times a $1.00 value per right answer, minus the estimated cost), with
+  the 1 GB scan limit on, got 96/100 right for
   est. $0.36 per 100 questions, including the pre-flight draft call. That is cheaper than always L3
   with reasoning (94/100, est. $0.53; the gap in right answers is within noise, p = 0.62), but always
   L2 without reasoning gets 97/100 for est. $0.13.
@@ -139,18 +140,27 @@ BigQuery does not support. It is now blocked, which costs one right answer on th
 ## The site
 
 The site is static: every number on it comes from files written by `python scripts/export_dashboard.py`
-(`frontend/public/data/summary.json` and `questions.json`). The router and the worth-it verdict are
-ported to TypeScript and checked against Python on 84 fixed cases.
+(`frontend/public/data/summary.json` and `questions.json`) and `python scripts/export_estimator.py`
+(`estimator.json`). The router and the worth-it verdict are ported to TypeScript and checked against
+Python on 84 fixed cases; the typed-question estimator is checked on 173.
 
 - **Home.** The fare meter for one sample question, and the question wall: one tile per bank question,
   filled when the chosen setup got it right. Going from L1 to L2 fills 61 tiles and empties none.
-- **Ask.** Pick one of the 120 logged questions and read its quote for all 8 setups: tokens,
-  est. $ and chance right with ranges, the worth-it verdict, the router's pick, the scan check
+- **Ask, logged questions.** Pick one of the 120 logged questions and read its quote for all 8 setups:
+  tokens, est. $ and chance right with ranges, the worth-it verdict, the router's pick, the scan check
   before and at run time, and the logged result.
+- **Ask, type your own.** Type any question and read its predicted tokens and estimated cost at all 8
+  setups, with ranges. It is a price only: nothing runs, and the text stays in your browser unless you copy a link.
+  Accuracy is what each setup scored on the question bank, not a prediction for your question. On the 20
+  unseen questions the median cost error was 10%, against 13% for plain averages. A simple word check
+  holds back the price when no word fits the data. It stopped 14 of 14 plainly off-topic test questions, but
+  none of 16 that reuse the data's words, and it wrongly stopped 4 of 12 answerable ones, so "Price it
+  anyway" is always there. Details: [docs/typed-quote.md](docs/typed-quote.md).
 - **Results.** One run's answer, the SQL the agent wrote, and actual vs predicted tokens and est. $.
   "What changed" compares it with another setup on the same question: both answers, the changed SQL
   lines and the business rules the question tests. Below it, all 960 logged runs, searchable.
-- **Analysis.** Cost vs accuracy, accuracy by difficulty, pre-flight calibration, the router and
+- **Analysis.** Est. cost vs accuracy for all 8 setups on one chart, with a line through the ones no other
+  setup beats on both, accuracy by difficulty, pre-flight calibration, the router and
   scan-limit tables, and the safety results.
 - **Budget.** Set your questions a month and the setup you run today; it shows the est. $ and right
   answers a month at all 8 setups, and whether moving to the best-value one pays. Shareable by link.
@@ -197,6 +207,7 @@ python scripts/analyze.py
 
 # 5. run the site
 python scripts/export_dashboard.py                   # writes frontend/public/data/summary.json and questions.json
+python scripts/export_estimator.py                   # writes frontend/public/data/estimator.json and docs/typed-quote.md
 cd frontend && npm ci && npm run dev
 ```
 
@@ -233,7 +244,7 @@ tests/       backend tests
 - **Safety testing is not proof.** 12 live attacks with one model, run once each, show that the layers
   held against those attacks, not that no attack exists.
 - **Static site.** The live site has no backend and no API key, so it replays the 120 logged
-  questions; new questions run only locally (`python -m router.run "your question" --run`).
+  questions and only prices typed ones; new questions run only locally (`python -m router.run "your question" --run`).
 
 ## License
 

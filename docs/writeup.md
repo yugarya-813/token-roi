@@ -39,8 +39,8 @@ Is the extra spend worth it, and can you tell before the question runs?
    SQL with a free BigQuery dry run. On the 20 unseen questions its chance-right predictions scored
    Brier 0.098, against 0.113 for per-setup averages (lower is better). The median error was 20%
    for output tokens and 11% for est. $.
-5. **Router.** Routing each question to the setup with the best expected value (chance right x
-   $1.00 - est. $), with the 1 GB scan limit on, got 96/100 right for est. $0.36 per 100 questions,
+5. **Router.** Routing each question to the setup with the best expected value (chance right
+   times a $1.00 value per right answer, minus the estimated cost), with the 1 GB scan limit on, got 96/100 right for est. $0.36 per 100 questions,
    including the pre-flight call. Always L3 with reasoning got 94/100 for est. $0.53. Always L2
    without reasoning got 97/100 for est. $0.13. **A per-question router does not pay off here:**
    one well-chosen fixed setup wins.

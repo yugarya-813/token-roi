@@ -244,6 +244,12 @@ Character: a lamp board. One nearly square tile (3px radius) per bank question, 
 ### Budget inputs and table
 The housing panel holds a mono volume field, a log-scale slider (amber fill, Paper knob) and the tariff and flag controls. The table reuses the results bars: Text for every setup, amber only for the one you run today. "Best value" is an outlined tag, not amber, because it is not the active row.
 
+### Cost vs accuracy plot
+Character: a survey chart, not a dashboard widget. It sits flat on the page with hairline gridlines. Amber (accent text color) marks only the setups no other setup beats: filled dots, one 2px line and bold labels. The rest are hollow Faint dots with Faint labels, never low opacity, so they stay readable. Thin vertical lines show the 95% ranges. Every dot has a direct label; labels never touch another label, a dot or the line, at any width. A plain sentence and a table say the same thing in words.
+
+### Typed question panel
+The housing panel holds the question field, a character count and Copy link, then the two readouts (Tokens, Est. $ per 100) and the tick rule. `--` means no price. Both kinds of quote share one table and ticket; a label on the page and above the question says which kind it is: "Logged: price and real result" or "Typed: price only". The off-topic message replaces the quote in plain sentence-case text, not display caps or red: it is a guess, not an error. "Price it anyway" sits right under it.
+
 ### SQL comparison
 Changed lines carry a sign and weight: amber "+" on a faint amber tint for added, muted "-" for removed. No green or red.
 

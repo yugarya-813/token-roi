@@ -8,7 +8,7 @@ Motion rules for the site, and effects saved for screens that aren't built yet.
   `cubic-bezier(0.2, 0.7, 0.2, 1)`, from `frontend/src/motion/tokens.ts` (`EASE`, `DUR`, `tween`).
 - Value changes, bars, meters and the trend-line dot use the one shared spring (`SPRING`):
   about 2.5% overshoot, settled in about 440 ms, never wobbly. `frontend/tests/motion.test.ts` checks it.
-- Documented SVG exceptions: `CheckDraw` and the trend-line draw-in animate `pathLength`;
+- Documented SVG exceptions: `CheckDraw`, the trend-line draw-in and the cost vs accuracy line animate `pathLength`;
   the trend line's shape (`d`) moves to new values on the spring when the reasoning setting changes.
 - Documented non-transform exceptions on the site pages: the Results detail opens with a `clip-path`
   reveal; the Analysis best-value row's tint draws in with `background-size` (one row, paint only).
@@ -50,14 +50,16 @@ Motion rules for the site, and effects saved for screens that aren't built yet.
 | Nav underline slides to the active tab (spring, shared layout) | `Nav.tsx` | desktop nav |
 | Quote numbers roll on a new question | `Odometer` | Ask quote table |
 | Rows stagger in on a new question (CSS keyframes, no remount) | `.quote-table[data-round]` | Ask quote table |
-| Router-pick highlight slides to its row (y + scaleY, spring) | `PickHighlight` in `pages/Ask.tsx` | Ask quote table |
-| Verdict ticket prints in; the stamp lands (spring) | `VerdictTicket` in `pages/Ask.tsx` | Ask |
+| Router-pick highlight slides to its row (y + scaleY, spring) | `PickHighlight` in `components/Quote.tsx` | Ask quote table |
+| Verdict ticket prints in; the stamp lands (spring) | `VerdictTicket` in `components/Quote.tsx` | Ask |
+| Typed question: numbers roll and the token meter moves once per pause in typing (400 ms), never per key; no row stagger, and the ticket reprints only when its setup changes | `TypedQuote` | Ask, "Type your own" |
 | Router steps 1-4 tick in like a checklist | `RouterPanel` in `pages/Ask.tsx` | Ask |
 | Search results enter and leave with layout animation | `AnimatePresence` + `layout="position"` | Ask picker |
 | Tab pill glide, small variants | `SegmentedControl` (`variant`) | Ask set filter, Results right/wrong, Settings block/run |
 | Run detail unrolls (clip-path); SQL fades in | `Detail` in `pages/Results.tsx` | Results |
 | Predicted vs actual bars grow side by side, range band fades in | `CompareBars` | Results |
 | New rows stagger in (only new ones, capped) | `.rows-in` | Results run table |
+| The line through the unbeaten setups draws in once (500 ms) while the dots fade in | `CostScatter` | Analysis |
 | Calibration bars grow, then the ticks fade in | `pages/Analysis.tsx` | Analysis |
 | Heat cells fade up row by row; best-value row tint draws in | `.rv .heat`, `.rv tr[data-pick]` | Analysis |
 | Safety numbers count up once in view | `Odometer` | Analysis |
