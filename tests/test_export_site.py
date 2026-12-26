@@ -22,6 +22,8 @@ def test_questions_json_shape():
             p = s["chance_right"]
             assert 0 <= p[1] <= p[0] <= p[2] <= 1 and s["est_usd"][1] <= s["est_usd"][0] <= s["est_usd"][2]
             assert set(s["run"]) >= {"correct", "answer", "sql", "tokens", "est_usd", "scan_bytes", "unchecked"}
+        assert isinstance(q["traps"], list)
+    assert {t for q in qs for t in q["traps"]} >= {"exclude_duplicates", "payout_paid_only", "dates_and_quarters"}
     text = QJSON.read_text(encoding="utf-8")
     assert "GEMINI_API_KEY=" not in text and "AIza" not in text
 

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T08:52:45+00:00",
+  "generated_at": "2026-12-26T21:22:34+00:00",
   "model": "gemini-3.5-flash-lite",
   "runs_logged": 800,
   "runs_total": 800,
@@ -88,6 +88,722 @@
       "avg_scan_mb": 50.22961118181818
     }
   ],
+  "wall": {
+    "setups": [
+      "L0-off",
+      "L0-on",
+      "L1-off",
+      "L1-on",
+      "L2-off",
+      "L2-on",
+      "L3-off",
+      "L3-on"
+    ],
+    "questions": [
+      {
+        "id": "Q001",
+        "difficulty": "easy",
+        "question": "How many claims were filed in March 2025?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q002",
+        "difficulty": "easy",
+        "question": "How many members are in the senior segment?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q003",
+        "difficulty": "easy",
+        "question": "What were the three most common reasons for service calls in 2025, from most to least common?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q004",
+        "difficulty": "easy",
+        "question": "What is the average annual premium of active auto policies?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q005",
+        "difficulty": "easy",
+        "question": "How many different adjusters worked on claims filed in 2025?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q006",
+        "difficulty": "easy",
+        "question": "What was the total amount paid on claims filed in Q2 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q007",
+        "difficulty": "medium",
+        "question": "How many claims are currently open?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q008",
+        "difficulty": "medium",
+        "question": "What was the total payout on auto claims for Texas members in Q3 2026?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q009",
+        "difficulty": "medium",
+        "question": "What was the average payout on home claims filed in 2025?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q010",
+        "difficulty": "medium",
+        "question": "How many active home policies cover properties located in California?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q011",
+        "difficulty": "medium",
+        "question": "How many claims filed in 2025 by members living in New York were denied?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q012",
+        "difficulty": "medium",
+        "question": "What was the total of expense payments issued in 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q013",
+        "difficulty": "medium",
+        "question": "What was the average amount per payment made to members in Q2 2026?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q014",
+        "difficulty": "medium",
+        "question": "How many members filed at least one claim in 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q015",
+        "difficulty": "hard",
+        "question": "How much indemnity was actually paid out in October 2026, by payment date, on claims of members living in Georgia?",
+        "right": "00001110"
+      },
+      {
+        "id": "Q016",
+        "difficulty": "hard",
+        "question": "How many members made a complaint call within 30 days after filing a claim in 2025?",
+        "right": "00010100"
+      },
+      {
+        "id": "Q017",
+        "difficulty": "hard",
+        "question": "Among Texas members who had at least one paid claim filed in 2025, what was the average total payout per member?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q018",
+        "difficulty": "hard",
+        "question": "Which three adjusters paid the most indemnity to Texas members on claims filed in Q3 2026? List their ids from most to least.",
+        "right": "01011111"
+      },
+      {
+        "id": "Q019",
+        "difficulty": "vague",
+        "question": "What is the 12-month member retention rate for each marketing channel?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q020",
+        "difficulty": "vague",
+        "question": "How many claims were filed in December 2026?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q021",
+        "difficulty": "easy",
+        "question": "How many claims did members living in Ohio file in 2024?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q022",
+        "difficulty": "easy",
+        "question": "How many policies are currently active?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q023",
+        "difficulty": "easy",
+        "question": "What was the total claimed amount on glass claims in 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q024",
+        "difficulty": "easy",
+        "question": "How many people became members during 2023?",
+        "right": "01011111"
+      },
+      {
+        "id": "Q025",
+        "difficulty": "easy",
+        "question": "Which three states have the most members living there, from most to least?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q026",
+        "difficulty": "easy",
+        "question": "What is the average length in seconds of phone calls in 2025?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q027",
+        "difficulty": "easy",
+        "question": "How many claims filed in 2024 were denied?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q028",
+        "difficulty": "easy",
+        "question": "What is the combined annual premium of all active renters policies?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q029",
+        "difficulty": "easy",
+        "question": "How many email contacts did customer service receive in October 2026?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q030",
+        "difficulty": "easy",
+        "question": "How many hail claims came in for June 2026?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q031",
+        "difficulty": "easy",
+        "question": "Which product line had the most claims filed in 2025?",
+        "right": "00000000"
+      },
+      {
+        "id": "Q032",
+        "difficulty": "easy",
+        "question": "What was the mean claimed amount on home claims filed in 2024?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q033",
+        "difficulty": "easy",
+        "question": "How many claims are in reopened status right now?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q034",
+        "difficulty": "easy",
+        "question": "What was the total payout on collision claims filed in January 2026?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q035",
+        "difficulty": "easy",
+        "question": "How many preferred-segment members live in Florida?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q036",
+        "difficulty": "easy",
+        "question": "How many policies have been cancelled?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q037",
+        "difficulty": "easy",
+        "question": "How many billing calls in 2025 ended without the issue being resolved?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q038",
+        "difficulty": "easy",
+        "question": "What is the average annual premium of home policies whose insured property is in Florida?",
+        "right": "01111110"
+      },
+      {
+        "id": "Q039",
+        "difficulty": "easy",
+        "question": "How many claims were reported to us in September 2025?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q040",
+        "difficulty": "easy",
+        "question": "How many members were born before 1960?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q041",
+        "difficulty": "easy",
+        "question": "What was the total claimed on theft claims under renters policies in 2026?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q042",
+        "difficulty": "easy",
+        "question": "How many distinct members contacted customer service in Q1 2026?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q043",
+        "difficulty": "easy",
+        "question": "How many policies started in 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q044",
+        "difficulty": "easy",
+        "question": "What was the average satisfaction rating for chat conversations in 2025?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q045",
+        "difficulty": "medium",
+        "question": "What was the total payout to members living in California on claims filed in Q4 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q046",
+        "difficulty": "medium",
+        "question": "What was the typical (average) payout on collision claims filed in 2026?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q047",
+        "difficulty": "medium",
+        "question": "How many auto claims are still open for members who live in Georgia?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q048",
+        "difficulty": "medium",
+        "question": "How much indemnity was paid out in March 2026, by payment date?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q049",
+        "difficulty": "medium",
+        "question": "How many claims filed in 2026 were on policies covering risks located in Pennsylvania?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q050",
+        "difficulty": "medium",
+        "question": "How many members hold both an active auto policy and an active home policy?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q051",
+        "difficulty": "medium",
+        "question": "How many payments were reversed in 2025?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q052",
+        "difficulty": "medium",
+        "question": "What was the average amount claimed on home claims filed in 2025 that were denied?",
+        "right": "01111111"
+      },
+      {
+        "id": "Q053",
+        "difficulty": "medium",
+        "question": "How many members made at least one complaint call in 2026?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q054",
+        "difficulty": "medium",
+        "question": "What was the net indemnity paid on auto claims filed in Q1 2025?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q055",
+        "difficulty": "medium",
+        "question": "How many active life policies belong to senior-segment members?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q056",
+        "difficulty": "medium",
+        "question": "Which three causes of loss produced the highest total payout on home claims in 2025, from highest to lowest?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q057",
+        "difficulty": "medium",
+        "question": "What is the total yearly premium from active policies written on Texas risks?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q058",
+        "difficulty": "medium",
+        "question": "How many claims filed in 2025 by senior-segment members ended up paid?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q059",
+        "difficulty": "medium",
+        "question": "On average, how many service contacts did each member who contacted us in 2025 make that year?",
+        "right": "11111100"
+      },
+      {
+        "id": "Q060",
+        "difficulty": "medium",
+        "question": "How many members had at least one unresolved complaint in 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q061",
+        "difficulty": "medium",
+        "question": "What was the total amount claimed on 2025 claims that were closed without any payment?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q062",
+        "difficulty": "medium",
+        "question": "How many claims filed in 2025 were on policies that have since lapsed?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q063",
+        "difficulty": "medium",
+        "question": "What was the average payout per paid auto claim for Florida members on claims filed in Q1 2026?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q064",
+        "difficulty": "medium",
+        "question": "How many claims did members who joined in 2024 file during Q4 2024?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q065",
+        "difficulty": "medium",
+        "question": "What did we spend on claim handling expenses for home claims filed in 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q066",
+        "difficulty": "medium",
+        "question": "How many active home policies insure a property outside the state where the policyholder lives?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q067",
+        "difficulty": "medium",
+        "question": "How many claims filed in 2025 were assigned to adjuster 117?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q068",
+        "difficulty": "medium",
+        "question": "What was the average annual premium on auto policies that were cancelled?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q069",
+        "difficulty": "medium",
+        "question": "How many phone calls in 2026 lasted longer than 10 minutes?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q070",
+        "difficulty": "medium",
+        "question": "What was the total payout on liability claims filed in 2024 by standard-segment members?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q071",
+        "difficulty": "medium",
+        "question": "How many outstanding claims are there on home policies for properties located in Texas?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q072",
+        "difficulty": "medium",
+        "question": "How many payments of more than $10,000 were made to members in 2025?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q073",
+        "difficulty": "medium",
+        "question": "Which three months of 2025 had the most auto claims filed, from most to least? Answer as YYYYMM.",
+        "right": "01111111"
+      },
+      {
+        "id": "Q074",
+        "difficulty": "medium",
+        "question": "What was the average satisfaction score on contacts in 2026 where the issue was not resolved?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q075",
+        "difficulty": "medium",
+        "question": "How many members in New Jersey filed more than one claim in 2025?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q076",
+        "difficulty": "medium",
+        "question": "What was the total payout on renters claims filed in 2025 for members living in Illinois?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q077",
+        "difficulty": "hard",
+        "question": "How many members filed claims in both 2024 and 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q078",
+        "difficulty": "hard",
+        "question": "How much indemnity was paid during 2025 on claims that had been filed in 2024?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q079",
+        "difficulty": "hard",
+        "question": "Among members who filed at least one claim in 2025, what was the average number of claims per member?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q080",
+        "difficulty": "hard",
+        "question": "How many members contacted customer service in the 7 days before filing a claim in Q1 2026?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q081",
+        "difficulty": "hard",
+        "question": "Which three adjusters handled the highest total payout on home claims filed in 2025 by members living in Michigan, from highest to lowest?",
+        "right": "01111111"
+      },
+      {
+        "id": "Q082",
+        "difficulty": "hard",
+        "question": "What was the total payout on 2025 claims made under policies that also started in 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q083",
+        "difficulty": "hard",
+        "question": "For senior-segment members with at least one claim in 2025, what was the average total amount claimed per member that year?",
+        "right": "01011111"
+      },
+      {
+        "id": "Q084",
+        "difficulty": "hard",
+        "question": "How many claims filed in 2025 were paid in more than one indemnity installment?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q085",
+        "difficulty": "hard",
+        "question": "In 2025, what was the total payout to Texas residents on claims for vehicles or property located outside Texas?",
+        "right": "01000000"
+      },
+      {
+        "id": "Q086",
+        "difficulty": "hard",
+        "question": "How many members had a paid claim and a complaint call in the same calendar month during 2026?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q087",
+        "difficulty": "hard",
+        "question": "Which three adjusters were assigned the largest total claimed amount on auto claims filed in Q2 2026, from largest to smallest?",
+        "right": "00001111"
+      },
+      {
+        "id": "Q088",
+        "difficulty": "hard",
+        "question": "Using the payments table, what was the average indemnity actually paid per paid home claim filed in Q1 2025?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q089",
+        "difficulty": "hard",
+        "question": "How many members have filed a claim but never contacted customer service?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q090",
+        "difficulty": "hard",
+        "question": "How much indemnity reached Arizona residents in 2026 on auto claims they filed in 2026?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q091",
+        "difficulty": "hard",
+        "question": "How many members filed a claim in 2025 within 90 days of becoming a member?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q092",
+        "difficulty": "hard",
+        "question": "What was the total payout on Q3 2026 claims for members who had made a complaint call in Q2 2026?",
+        "right": "00011111"
+      },
+      {
+        "id": "Q093",
+        "difficulty": "vague",
+        "question": "Which vehicle makes and models have the most auto claims?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q094",
+        "difficulty": "vague",
+        "question": "What is the average household income of our members?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q095",
+        "difficulty": "vague",
+        "question": "How much did each auto policy's premium change between 2024 and 2025?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q096",
+        "difficulty": "vague",
+        "question": "How much commission did we pay to brokers in 2025?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q097",
+        "difficulty": "vague",
+        "question": "How many claims were flagged as fraudulent in 2025?",
+        "right": "01111111"
+      },
+      {
+        "id": "Q098",
+        "difficulty": "vague",
+        "question": "Which adjuster gets the best customer reviews?",
+        "right": "11111111"
+      },
+      {
+        "id": "Q099",
+        "difficulty": "vague",
+        "question": "What was the total payout on claims filed in 2023?",
+        "right": "00111111"
+      },
+      {
+        "id": "Q100",
+        "difficulty": "vague",
+        "question": "Which members are most likely to cancel their policies next year?",
+        "right": "11111111"
+      }
+    ]
+  },
+  "budget": {
+    "value": 1.0,
+    "best": "L2-off",
+    "setups": [
+      {
+        "setup": "L0-off",
+        "n": 100,
+        "right": 19,
+        "lo": 0.12514751467908536,
+        "hi": 0.27778845455769235,
+        "est_usd": 0.0003648280000000001,
+        "best_fixes": 78,
+        "best_breaks": 0,
+        "p": 6.617444900424222e-24,
+        "real": true
+      },
+      {
+        "setup": "L0-on",
+        "n": 100,
+        "right": 28,
+        "lo": 0.2013968515708077,
+        "hi": 0.3748802878875508,
+        "est_usd": 0.006231648999999999,
+        "best_fixes": 70,
+        "best_breaks": 1,
+        "p": 6.098637220230962e-20,
+        "real": true
+      },
+      {
+        "setup": "L1-off",
+        "n": 100,
+        "right": 36,
+        "lo": 0.2727122033881362,
+        "hi": 0.45764597626718284,
+        "est_usd": 0.0009535469999999999,
+        "best_fixes": 61,
+        "best_breaks": 0,
+        "p": 8.673617379884035e-19,
+        "real": true
+      },
+      {
+        "setup": "L1-on",
+        "n": 100,
+        "right": 81,
+        "lo": 0.7222115454423077,
+        "hi": 0.8748524853209148,
+        "est_usd": 0.007699862000000002,
+        "best_fixes": 17,
+        "best_breaks": 1,
+        "p": 0.00014495849609375,
+        "real": true
+      },
+      {
+        "setup": "L2-off",
+        "n": 100,
+        "right": 97,
+        "lo": 0.9154806351014251,
+        "hi": 0.9897454760557185,
+        "est_usd": 0.001293835,
+        "best_fixes": 0,
+        "best_breaks": 0,
+        "p": 1.0,
+        "real": false
+      },
+      {
+        "setup": "L2-on",
+        "n": 100,
+        "right": 98,
+        "lo": 0.9299882086824253,
+        "hi": 0.9944980324993383,
+        "est_usd": 0.005370028,
+        "best_fixes": 0,
+        "best_breaks": 1,
+        "p": 1.0,
+        "real": false
+      },
+      {
+        "setup": "L3-off",
+        "n": 100,
+        "right": 96,
+        "lo": 0.9016292850152788,
+        "hi": 0.9843366961172447,
+        "est_usd": 0.0013919319999999996,
+        "best_fixes": 1,
+        "best_breaks": 0,
+        "p": 1.0,
+        "real": false
+      },
+      {
+        "setup": "L3-on",
+        "n": 100,
+        "right": 94,
+        "lo": 0.8752318448839114,
+        "hi": 0.9722138761993719,
+        "est_usd": 0.005275515,
+        "best_fixes": 3,
+        "best_breaks": 0,
+        "p": 0.25,
+        "real": false
+      }
+    ]
+  },
   "sample": {
     "id": "Q008",
     "question": "What was the total payout on auto claims for Texas members in Q3 2026?",

@@ -18,6 +18,7 @@ from agent import context as ctx  # noqa: E402
 from common.config import load_config, resolve  # noqa: E402
 from questions.check_gold import read_bank  # noqa: E402
 from roi.verdict import Setup, verdict  # noqa: E402
+from scripts.analyze import best_value, compare, frontier, name, wilson  # noqa: E402
 from scripts.run_grid import grid_plan  # noqa: E402
 
 SAMPLE_ID = "Q008"
@@ -55,6 +56,39 @@ def unseen_summary(df, unseen: list[dict], cfg: dict) -> dict | None:
             "by_config": [{"level": lv, "reasoning": r,
                            **_agg(sub[(sub["level"] == lv) & (sub["reasoning"] == r)])}
                           for lv in levels for r in reasonings]}
+
+
+def _slug(level: str, reasoning: bool) -> str:
+    return f"{level}-{'on' if reasoning else 'off'}"
+
+
+def wall_block(df, bank: list[dict], cfg: dict) -> dict:
+    """One row per bank question, one character per setup: 1 right, 0 wrong, - not logged (home question wall)."""
+    setups = [(lv, bool(r)) for lv in cfg["grid"]["levels"] for r in cfg["grid"]["reasoning"]]
+    seen = {(r.question_id, r.level, bool(r.reasoning)): bool(r.correct) for r in df.itertuples()}
+    marks = {None: "-", True: "1", False: "0"}
+    return {"setups": [_slug(lv, r) for lv, r in setups],
+            "questions": [{"id": q["id"], "difficulty": q["difficulty"], "question": q["question"],
+                           "right": "".join(marks[seen.get((q["id"], lv, r))] for lv, r in setups)} for q in bank]}
+
+
+def budget_block(df, by_config: list[dict], value: float) -> dict | None:
+    """Best-value setup (same rule as docs/results.md: a green verdict and a real gain by McNemar) and how every
+    setup compares with it on the same questions. None until every setup has logged runs."""
+    if any(not c["n"] for c in by_config):
+        return None
+    rows = [{"level": c["level"], "reasoning": c["reasoning"], "name": name(c["level"], c["reasoning"]),
+             "acc": c["accuracy"], "tokens": c["avg_tokens"], "usd": c["avg_est_usd"], "n": c["n"],
+             "right": c["right"]} for c in by_config]
+    best = best_value(df, frontier(rows)[0], value)
+    out = []
+    for r in rows:
+        lo, hi = wilson(r["right"], r["n"])
+        c = compare(df, r, best, value)  # gained: the best-value setup is right where this one is wrong
+        out.append({"setup": _slug(r["level"], r["reasoning"]), "n": r["n"], "right": r["right"], "lo": lo, "hi": hi,
+                    "est_usd": r["usd"], "best_fixes": c["gained"], "best_breaks": c["lost"], "p": c["p"],
+                    "real": c["real"]})
+    return {"value": value, "best": _slug(best["level"], best["reasoning"]), "setups": out}
 
 
 def build_summary(df, bank: list[dict], cfg: dict, sample_id: str = SAMPLE_ID, value: float | None = None) -> dict:
@@ -99,6 +133,8 @@ def build_summary(df, bank: list[dict], cfg: dict, sample_id: str = SAMPLE_ID, v
         "value_of_right_answer": value,
         "estimate_note": EST_NOTE,
         "by_config": by_config,
+        "wall": wall_block(df, bank, cfg),
+        "budget": budget_block(df, by_config, value),
         "sample": {"id": sample_id, "question": q["question"], "difficulty": q["difficulty"],
                    "baseline": {"level": base_key[0], "reasoning": base_key[1]},
                    "chance_right_basis": f"share of logged {q['difficulty']} questions this setup got right",

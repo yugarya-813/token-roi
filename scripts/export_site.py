@@ -90,6 +90,7 @@ def build_questions(bank_pred: pd.DataFrame, unseen_pred: pd.DataFrame | None, r
                         "unchecked": bool(r["unchecked"])}
         draft = g["draft_bytes"].iloc[0]
         out.append({"id": qid, "set": kind, "question": q["question"], "difficulty": q["difficulty"],
+                    "traps": [t for t in (q.get("traps") or "").split(";") if t],
                     "gold_answer": _s(q.get("gold_answer")) or None,
                     "draft_scan_bytes": None if pd.isna(draft) else int(draft),
                     "prediction": "held-out fold" if kind == "bank" else "saved model", "setups": setups})

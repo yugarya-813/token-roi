@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +12,7 @@ from scripts.run_grid import run_grid
 from warehouse.load import load_duckdb
 
 CFG = load_config()
+ROOT = Path(__file__).resolve().parent.parent
 SQL = "SELECT COUNT(*) FROM claims WHERE claim_month = 202503"
 
 
@@ -82,3 +84,31 @@ def test_export_shape(engine, tmp_path):
     poor = [c for k, c in cfgs.items() if c["chance_right"] == 0.0 and c["verdict"]]
     assert rich and all(c["verdict"]["color"] == "green" for c in rich)
     assert all(c["verdict"]["color"] == "red" for c in poor)
+    # question wall: one character per setup, and the columns add up to by_config
+    wall = s["wall"]
+    assert wall["setups"][0] == "L0-off" and [q["right"] for q in wall["questions"]] == ["00001111"] * 2
+    for i, c in enumerate(s["by_config"]):
+        assert sum(q["right"][i] == "1" for q in wall["questions"]) == c["right"]
+    # 2 questions can't show a real gain (McNemar), so the best value stays at the cheapest setup
+    assert s["budget"]["best"] == "L0-off" and len(s["budget"]["setups"]) == 8
+
+
+def test_committed_wall_and_budget_match_the_results():
+    """The exported file the site serves: the headline claims in docs/results.md hold in the new blocks."""
+    s = json.loads((ROOT / "frontend/public/data/summary.json").read_text(encoding="utf-8"))
+    md = (ROOT / "docs/results.md").read_text(encoding="utf-8")
+    wall, cols = s["wall"], s["wall"]["setups"]
+    assert len(wall["questions"]) == 100
+    for slug, c in zip(cols, s["by_config"]):
+        assert slug == f"{c['level']}-{'on' if c['reasoning'] else 'off'}"
+        assert sum(q["right"][cols.index(slug)] == "1" for q in wall["questions"]) == c["right"]
+    a, b = cols.index("L1-off"), cols.index("L2-off")
+    assert sum(q["right"][a] == "0" and q["right"][b] == "1" for q in wall["questions"]) == 61
+    assert sum(q["right"][a] == "1" and q["right"][b] == "0" for q in wall["questions"]) == 0
+    by = {x["setup"]: x for x in s["budget"]["setups"]}
+    assert s["budget"]["best"] == "L2-off" and by["L1-off"]["best_fixes"] == 61 and by["L1-off"]["real"]
+    assert not by["L3-on"]["real"]
+    for slug, usd, right in (("L2-off", "$129.38", "~97,000 (91,548-98,975)"), ("L3-on", "$527.55", "~94,000 (87,523-97,221)")):
+        x = by[slug]
+        assert f"${x['est_usd'] * 100_000:.2f}" == usd and usd in md
+        assert f"~{x['right'] * 1000:,} ({round(x['lo'] * 1e5):,}-{round(x['hi'] * 1e5):,})" == right and right in md
