@@ -5,6 +5,8 @@ generate() returns LLMResult with text and token counts (input, output, thinking
   A cache hit returns the tokens and latency measured on the original call, with cached=True.
 - Daily cap: llm_daily_call_cap requests per Pacific day (the free tier resets at midnight Pacific),
   counted from logs/llm_calls.jsonl. Every request attempt counts, including retries and failures.
+  Each one is reserved there before it is sent (agent/ledger.py), so programs running at the same time
+  can't go over the cap together.
 - Rate limit: at most llm_rate_limit_rpm real calls per minute from this process.
 - Reasoning on: per-model llm_thinking_on (default thinking_level=high).
 - Reasoning off: per-model setting in config llm_thinking_off (default thinking_level=minimal;
@@ -19,14 +21,10 @@ import os
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
+from agent.ledger import CallLedger, DailyCapReached, LedgerBusy, pacific_day  # noqa: F401  (re-exported)
 from common.config import load_config, load_env, resolve
 from common.retry import call_with_retry, retry_settings
-
-
-class DailyCapReached(RuntimeError):
-    pass
 
 
 @dataclass
@@ -40,15 +38,8 @@ class LLMResult:
     cached: bool = False
 
 
-PACIFIC = ZoneInfo("America/Los_Angeles")
-
-
 def _utcnow() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
-
-
-def pacific_day(ts: dt.datetime) -> str:
-    return ts.astimezone(PACIFIC).strftime("%Y-%m-%d")
 
 
 class LLM:
@@ -64,7 +55,7 @@ class LLM:
         self.retry = retry_settings(self.cfg)
         self.thinking_off_map = dict(self.cfg.get("llm_thinking_off") or {})
         self.thinking_on_map = dict(self.cfg.get("llm_thinking_on") or {})
-        self._now = now
+        self.ledger = CallLedger(self.ledger_path, now)
         self._client = client
         self._sleep, self._clock, self._log = sleep, clock, log
         self._last_call: float | None = None
@@ -104,25 +95,26 @@ class LLM:
         return hashlib.sha256(blob.encode()).hexdigest()
 
     def calls_today(self) -> int:
-        """Requests made in the current Pacific day (from each row's UTC `at` timestamp)."""
-        if not self.ledger_path.exists():
-            return 0
-        today = pacific_day(self._now())
-        n = 0
-        for line in self.ledger_path.read_text(encoding="utf-8").splitlines():
-            if line.strip() and pacific_day(dt.datetime.fromisoformat(json.loads(line)["at"])) == today:
-                n += 1
-        return n
+        """Requests made in the current Pacific day, by every process that shares the ledger."""
+        return self.ledger.count()
 
     def calls_left_today(self) -> int:
         return max(0, self.daily_cap - self.calls_today())
 
-    def _ledger_add(self, row: dict) -> None:
-        self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
-        now = self._now()
-        row = {"day": pacific_day(now), "at": now.isoformat(), **row}
-        with open(self.ledger_path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row) + "\n")
+    def _send(self, call, info: dict, outcome):
+        """One request: reserve it in the ledger, send it, then log how it went. Raises DailyCapReached at the cap."""
+        client = self.client  # a missing key fails here, before anything is counted
+        rid = self.ledger.reserve(self.daily_cap, **info)
+        result = {"ok": False}
+        try:
+            out = call(client)
+            result = {"ok": True, **outcome(out)}
+            return out
+        finally:
+            try:
+                self.ledger.finish(rid, **result)
+            except (OSError, LedgerBusy) as e:  # already counted, so only the detail is lost
+                self._log(f"  could not log the result of request {rid}: {e}")
 
     def _config(self, model: str, reasoning: bool, json_mode: bool):
         from google.genai import types
@@ -150,19 +142,15 @@ class LLM:
         config = self._config(name, reasoning, json_mode)
         t0 = time.perf_counter()
 
+        def outcome(out):
+            u = out.usage_metadata
+            return {"input_tokens": int(getattr(u, "prompt_token_count", 0) or 0),
+                    "output_tokens": int(getattr(u, "candidates_token_count", 0) or 0),
+                    "thinking_tokens": int(getattr(u, "thoughts_token_count", 0) or 0)}
+
         def attempt():
-            if self.calls_today() >= self.daily_cap:
-                raise DailyCapReached(f"{self.daily_cap} LLM requests already made today (llm_daily_call_cap)")
-            row = {"model": name, "ok": False}
-            try:
-                out = self.client.models.generate_content(model=name, contents=prompt, config=config)
-                u = out.usage_metadata
-                row.update(ok=True, input_tokens=int(getattr(u, "prompt_token_count", 0) or 0),
-                           output_tokens=int(getattr(u, "candidates_token_count", 0) or 0),
-                           thinking_tokens=int(getattr(u, "thoughts_token_count", 0) or 0))
-                return out
-            finally:  # every request counts toward the free-tier daily limit, failed ones too
-                self._ledger_add(row)
+            return self._send(lambda c: c.models.generate_content(model=name, contents=prompt, config=config),
+                              {"model": name}, outcome)
 
         resp = call_with_retry(attempt, label=name, sleep=self._sleep, log=self._log, **self.retry)
         latency = int((time.perf_counter() - t0) * 1000)
@@ -191,15 +179,8 @@ class LLM:
             raise DailyCapReached(f"{self.daily_cap} LLM requests already made today (llm_daily_call_cap)")
 
         def attempt():
-            if self.calls_today() >= self.daily_cap:
-                raise DailyCapReached(f"{self.daily_cap} LLM requests already made today (llm_daily_call_cap)")
-            row = {"model": name, "ok": False, "kind": "count_tokens"}
-            try:
-                out = self.client.models.count_tokens(model=name, contents=text)
-                row["ok"] = True
-                return out
-            finally:
-                self._ledger_add(row)
+            return self._send(lambda c: c.models.count_tokens(model=name, contents=text),
+                              {"model": name, "kind": "count_tokens"}, lambda out: {})
 
         resp = call_with_retry(attempt, label=f"{name} count_tokens", sleep=self._sleep, log=self._log, **self.retry)
         n = int(resp.total_tokens)

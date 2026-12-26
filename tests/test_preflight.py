@@ -115,7 +115,8 @@ def test_count_tokens_cached_and_ledgered(tmp_path):
     assert llm.count_tokens("hello") == 5 and llm.count_tokens("hello") == 5
     assert client.models.calls == 1
     rows = [json.loads(x) for x in (tmp_path / "l.jsonl").read_text().splitlines()]
-    assert len(rows) == 1 and rows[0]["kind"] == "count_tokens" and rows[0]["ok"]
+    assert [r["kind"] for r in rows] == ["count_tokens", "result"]  # reserved, then its outcome
+    assert rows[1]["ok"] and rows[1]["id"] == rows[0]["id"] and llm.calls_today() == 1
     llm.daily_cap = 1  # the counted request uses up the cap
     with pytest.raises(DailyCapReached):
         llm.count_tokens("other text")
