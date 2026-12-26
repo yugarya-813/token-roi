@@ -7,6 +7,7 @@ import { Odometer } from "../effects/Odometer";
 import { SegmentedControl } from "../effects/SegmentedControl";
 import { SkeletonHandoff } from "../effects/SkeletonHandoff";
 import { SquashSwitch } from "../effects/SquashSwitch";
+import { QuestionWall } from "../effects/QuestionWall";
 import { Sparkline } from "../effects/Sparkline";
 import { Link } from "react-router-dom";
 import { fmtInt, fmtPct, fmtUsd, useSummary, type Summary, type SampleConfig } from "../data/summary";
@@ -20,6 +21,7 @@ const TICKS = 100;
 export function Home() {
   const load = useSummary();
   const data = load.state === "ready" ? load.data : null;
+  useEffect(() => { document.title = "Token ROI Tracker: read the fare before the query runs"; }, []);
   return (
     <>
       <Hero data={data} missing={load.state === "missing"} />
@@ -263,12 +265,16 @@ function EarlyResults({ data, missing }: { data: Summary | null; missing: boolea
               : <span className="progress-tag">Grid in progress, <b>n = {fmtInt(data.runs_logged)}</b> of {fmtInt(data.runs_total)} runs</span>
           )}
         </div>
+        {data?.wall && <QuestionWall wall={data.wall} />}
         {missing ? (
           <p className="empty" style={{ marginTop: 40 }}>No grid data exported yet. Run <code>python scripts/export_dashboard.py</code>, then reload.</p>
         ) : (
           <SkeletonHandoff ready={!!data} label="Loading results" skeleton={<ChartSkeleton />}>
             {data && <Chart data={data} />}
           </SkeletonHandoff>
+        )}
+        {data?.budget && (
+          <p className="budget-link">What would this cost your team each month? <Link to="/budget" className="btn-link">Work out a budget</Link></p>
         )}
         {data?.unseen && <UnseenLine unseen={data.unseen} />}
         {data?.router && <RouterLine data={data} />}

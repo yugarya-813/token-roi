@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { CheckDraw } from "../effects/CheckDraw";
@@ -7,6 +7,11 @@ import { BaseMark, CloseMark, CrossMark } from "../pages/Home";
 import type { Color } from "../data/policy";
 import { fmtBytes, fmtUsd } from "../data/policy";
 import type { Settings } from "../data/settings";
+
+/** Browser-tab title: "Ask Q008 · Token ROI Tracker". */
+export function usePageTitle(title: string) {
+  useEffect(() => { document.title = `${title} · Token ROI Tracker`; }, [title]);
+}
 
 export function PageHead({ title, lede, children }: { title: string; lede: ReactNode; children?: ReactNode }) {
   const reveal = useReveal();

@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CompareBars } from "../effects/CompareBars";
+import { SqlDiff } from "../effects/SqlDiff";
 import { useRevealGroup } from "../effects/Reveal";
 import { SegmentedControl } from "../effects/SegmentedControl";
 import { DUR, tween } from "../motion/tokens";
 import { useReducedMotion } from "../motion/useReducedMotion";
-import { Loading, Missing, PageHead } from "../components/Page";
+import { Loading, Missing, PageHead, usePageTitle } from "../components/Page";
 import { choose, fmtBytes, fmtUsd, pyRound } from "../data/policy";
-import { findSetup, setupSlug, showAnswer, useQuestions, type QSetup, type Question } from "../data/questions";
+import { findSetup, setupSlug, showAnswer, slugName, useQuestions, type QSetup, type Question } from "../data/questions";
+import { compareTarget, RULES } from "../data/diff";
 import { limitBytes, useSettings, type Settings } from "../data/settings";
 import { fmtInt } from "../data/summary";
 
@@ -36,13 +38,15 @@ export function Results() {
   useEffect(() => {
     if (!params.get("q") && def) setParams({ q: def.q, setup: def.setup }, { replace: true });
   }, [params, def, setParams]);
+  usePageTitle(qid && slug ? `Results ${qid}, ${slugName(slug)}` : "Results");
   return (
     <section className="wrap page">
       <PageHead title="Results" lede={<>What each logged run actually did: the answer, the SQL the agent wrote, and the real
         tokens and est. cost next to what the pre-flight quote predicted. Every run here is from the logs.</>} />
       {load.state === "loading" ? <Loading what="the logged runs" /> : load.state === "missing" ? <Missing file="questions.json" /> : (
         <>
-          <Detail questions={load.data.questions} qid={qid} slug={slug} />
+          <Detail questions={load.data.questions} qid={qid} slug={slug} vs={params.get("vs")}
+            onCompare={(v) => qid && slug && setParams({ q: qid, setup: slug, vs: v }, { replace: true })} />
           <RunTable questions={load.data.questions} open={(id, s) => {
             setParams({ q: id, setup: s });
             window.scrollTo({ top: 0 });
@@ -55,7 +59,8 @@ export function Results() {
 
 function within(x: number, lo: number, hi: number) { return x >= lo && x <= hi; }
 
-function Detail({ questions, qid, slug }: { questions: Question[]; qid: string | null; slug: string | null }) {
+function Detail({ questions, qid, slug, vs, onCompare }: { questions: Question[]; qid: string | null; slug: string | null;
+  vs: string | null; onCompare: (slug: string) => void }) {
   const reduced = useReducedMotion();
   if (!qid) return null;
   const q = questions.find((x) => x.id === qid);
@@ -116,7 +121,46 @@ function Detail({ questions, qid, slug }: { questions: Question[]; qid: string |
         {r.sql ? <motion.pre className="sql" initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }}
           transition={tween(DUR.slow, 0.15)}><code>{r.sql}</code></motion.pre> : <p className="field-note">No SQL: the agent declined or every attempt was rejected.</p>}
       </div>
+      <Compare q={q} s={s} vs={vs} onCompare={onCompare} />
     </motion.article>
+  );
+}
+
+/** The same question at another setup: both answers, what changed in the SQL, and the rules it tests. */
+function Compare({ q, s, vs, onCompare }: { q: Question; s: QSetup; vs: string | null; onCompare: (slug: string) => void }) {
+  const picked = findSetup(q, vs);
+  const other = picked && picked !== s ? picked : compareTarget(q.setups, s);
+  const rules = q.traps.map((t) => RULES[t]).filter(Boolean);
+  const mark = (x: QSetup) => (x.run.correct ? "Right" : "Wrong");
+  return (
+    <section className="panel compare" aria-labelledby="compare-title">
+      <div className="compare-head">
+        <h3 id="compare-title" className="compare-title">What changed</h3>
+        <label className="select"><span>Compare with</span>
+          <select value={setupSlug(other)} onChange={(e) => onCompare(e.target.value)}>
+            {q.setups.filter((x) => x !== s).map((x) => (
+              <option key={x.name} value={setupSlug(x)}>{x.name} ({mark(x).toLowerCase()})</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <dl className="compare-runs">
+        {[other, s].map((x, i) => (
+          <div key={i}>
+            <dt>{i ? "This run" : "Compared with"}: {x.name}</dt>
+            <dd><b data-right={x.run.correct || undefined}>{mark(x)}</b> <span className="num">{showAnswer(x.run.answer)}</span></dd>
+            <dd className="num compare-cost">{fmtInt(x.run.tokens)} tokens · est. {fmtUsd(x.run.est_usd)}</dd>
+          </div>
+        ))}
+      </dl>
+      {rules.length > 0 && (
+        <div className="compare-rules">
+          <p>To get this right, the SQL has to follow {rules.length === 1 ? "this rule" : "these rules"}. L2 and L3 prompts spell the rules out; L0 and L1 prompts don't.</p>
+          <ul>{rules.map((r) => <li key={r}>{r}</li>)}</ul>
+        </div>
+      )}
+      <SqlDiff key={`${setupSlug(other)}-${setupSlug(s)}`} from={other.run.sql} to={s.run.sql} fromName={other.name} toName={s.name} />
+    </section>
   );
 }
 

@@ -15,6 +15,10 @@ export type Summary = {
   /** Results on questions/unseen.csv: questions written after the grid, never used in training. */
   unseen?: { questions_logged: number; questions_total: number; runs_logged: number; runs_total: number;
     by_config: ConfigStat[] } | null;
+  /** One row per bank question; `right` has one character per setup: 1 right, 0 wrong, - not logged. */
+  wall?: Wall;
+  /** Best-value setup (green verdict and a real gain by McNemar) and each setup compared with it. */
+  budget?: BudgetData | null;
   sample: { id: string; question: string; difficulty: string; baseline: { level: string; reasoning: boolean };
     chance_right_basis: string; configs: SampleConfig[] };
   /** Phase 10 blocks, written by scripts/export_site.py (same functions as docs/results.md). */
@@ -30,6 +34,11 @@ export type Summary = {
   by_difficulty?: { level: string; reasoning: boolean; difficulty: string; n: number; right: number }[];
   router_settings?: { max_scan_bytes: number | null; on_unchecked_scan: "block" | "allow" };
 };
+export type Wall = { setups: string[]; questions: { id: string; difficulty: string; question: string; right: string }[] };
+export type BudgetSetup = { setup: string; n: number; right: number; lo: number; hi: number; est_usd: number;
+  /** questions the best-value setup gets right and this one doesn't, and the reverse */
+  best_fixes: number; best_breaks: number; p: number; real: boolean };
+export type BudgetData = { value: number; best: string; setups: BudgetSetup[] };
 export type PreflightStats = { n: number; brier: number; brier_base_rate: number; tokens_mdape: number | null;
   usd_mdape: number | null; usd_coverage?: number | null;
   calibration: { lo: number; hi: number; n: number; mean_p: number; right: number }[] };

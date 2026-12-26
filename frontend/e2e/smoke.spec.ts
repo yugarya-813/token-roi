@@ -16,11 +16,11 @@ test("home: hero, verdict card, sections, no console errors", async ({ page }) =
   await expect(ticket).toContainText("Worth it");
   const tokens = page.locator(".readout").first();
   const before = await tokens.getAttribute("aria-label").catch(() => null) ?? await tokens.locator(".odo").getAttribute("aria-label");
-  await page.getByRole("radio", { name: "L0" }).click();
+  await page.getByRole("radiogroup", { name: "Context level", exact: true }).getByRole("radio", { name: "L0" }).click();
   await expect(ticket).toContainText("Baseline fare");
   await expect(tokens.locator(".odo")).not.toHaveAttribute("aria-label", before!);
-  await page.getByRole("switch").click();
-  await expect(page.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  await page.locator(".meter").getByRole("switch").click();
+  await expect(page.locator(".meter").getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("heading", { name: "How a quote is made" })).toBeVisible();
   await page.getByRole("button", { name: "See the results" }).click();
   await expect(page.getByRole("heading", { name: "Measured", exact: true })).toBeInViewport();
@@ -29,7 +29,7 @@ test("home: hero, verdict card, sections, no console errors", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-for (const [path, title] of [["/ask", "Ask"], ["/results", "Results"], ["/analysis", "Analysis"], ["/settings", "Settings"]]) {
+for (const [path, title] of [["/ask", "Ask"], ["/results", "Results"], ["/analysis", "Analysis"], ["/budget", "Budget"], ["/settings", "Settings"]]) {
   test(`route ${path} renders and nav reaches it`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto("/");
@@ -118,7 +118,7 @@ test("hero trend lines: hover tooltip per level, dot moves with the tariff", asy
   const at = async () => (await dot.boundingBox())!.x;
   await page.waitForTimeout(600);
   const l2 = await at();
-  await page.getByRole("radio", { name: "L0" }).click();
+  await page.getByRole("radiogroup", { name: "Context level", exact: true }).getByRole("radio", { name: "L0" }).click();
   await page.waitForTimeout(600);
   expect(await at()).toBeLessThan(l2 - 20);
 });

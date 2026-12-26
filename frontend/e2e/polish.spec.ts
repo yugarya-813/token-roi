@@ -64,7 +64,7 @@ test("results: with no run selected, opens Q008 at the router pick", async ({ pa
   expect(errors).toEqual([]);
 });
 
-for (const path of ["/", "/ask?q=Q008", "/results?q=Q008&setup=L3-off", "/analysis", "/settings"]) {
+for (const path of ["/", "/ask?q=Q008", "/results?q=Q008&setup=L3-off", "/analysis", "/budget", "/settings"]) {
   test(`no layout shift while ${path} loads and scrolls`, async ({ page }) => {
     const errors = errorsOf(page);
     await page.addInitScript(() => {
@@ -137,7 +137,7 @@ test("analysis: 'On this page' scrolls to a section and marks it current", async
   await expect(toc.getByRole("link", { name: "Cost vs accuracy" })).toHaveAttribute("aria-current", "location");
 });
 
-for (const path of ["/", "/ask?q=Q086", "/results", "/analysis", "/settings"]) {
+for (const path of ["/", "/ask?q=Q086", "/results", "/analysis", "/budget", "/settings"]) {
   test(`mobile 390px: ${path} never scrolls sideways`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
@@ -161,4 +161,85 @@ test("reduced motion: pages show their final state with no movement", async ({ b
   const op = await page.locator("#safety > *").first().evaluate((el) => getComputedStyle(el).opacity);
   expect(op).toBe("1");
   await ctx.close();
+});
+
+test("home meter: the three readouts sit level at 1280 and 1440", async ({ page }) => {
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.locator(".readout .odo").first().waitFor();
+    const tops = await page.locator(".readout").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    const labels = await page.locator(".meter-cell > .label").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(labels).size).toBe(1);
+  }
+});
+
+test("question wall: climbs to L2 once seen, keys move between tiles, a changed tile opens the comparison", async ({ page }) => {
+  const errors = errorsOf(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const lit = page.locator(".tile[data-right]");
+  await expect(lit).toHaveCount(19);                       // waits at L0 until it is on screen
+  await page.locator(".wall").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(lit).toHaveCount(97, { timeout: 6000 });
+  await expect(page.locator(".wall-delta")).toContainText("since L1 reasoning off");
+  // every tile is the same size
+  const w = await page.locator(".tile").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  expect(Math.max(...w) - Math.min(...w)).toBeLessThan(1);
+  await page.locator('.tile[data-id="Q001"]').focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('.tile[data-id="Q002"]')).toBeFocused();
+  const x = (await page.locator('.tile[data-id="Q002"]').boundingBox())!;
+  await page.keyboard.press("ArrowDown");
+  const y = (await page.locator(".tile:focus").boundingBox())!;
+  expect(Math.abs(y.x - x.x)).toBeLessThan(2);
+  expect(y.y).toBeGreaterThan(x.y + 10);
+  await page.locator('.tile[data-id="Q008"]').click();
+  await expect(page).toHaveURL(/\/results\?q=Q008&setup=L2-off&vs=L1-off$/);
+  await expect(page.getByRole("heading", { name: "What changed" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("budget: slider and setup update the ticket, and the link restores them", async ({ page }) => {
+  const errors = errorsOf(page);
+  await page.goto("/budget");
+  const ticket = page.getByRole("complementary", { name: "Budget advice" });
+  await expect(ticket).toContainText("saves about est. $398.17 a month");
+  await page.getByRole("slider").press("End");
+  await expect(page.getByLabel("Questions a month", { exact: true })).toHaveValue("10,000,000");
+  await page.getByRole("radio", { name: "L1" }).click();
+  await page.getByRole("switch").click();
+  await expect(ticket).toContainText("Worth the extra");
+  await expect(page).toHaveURL(/\/budget\?n=10000000&now=L1-off$/);
+  await page.reload();
+  await expect(ticket).toContainText("Worth the extra");
+  await expect(page.getByLabel("Questions a month", { exact: true })).toHaveValue("10,000,000");
+  expect(errors).toEqual([]);
+});
+
+test("budget: cost and right answers are on screen at 390px, even at the largest volume", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/budget?n=10000000&now=L3-on");
+  const wrap = page.locator(".table-scroll");
+  await expect(wrap.locator("tbody tr")).toHaveCount(8);
+  const { sw, cw } = await wrap.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+  expect(sw).toBeLessThanOrEqual(cw);
+});
+
+test("reduced motion: the wall opens at L2 with no climb", async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await expect(page.locator(".tile[data-right]")).toHaveCount(97, { timeout: 1000 });
+  await ctx.close();
+});
+
+test("each page has its own tab title; the nav fits at 768px", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  for (const [path, title] of [["/", /^Token ROI Tracker:/], ["/ask?q=Q086", /^Ask Q086 ·/], ["/analysis", /^Analysis ·/], ["/budget", /^Budget ·/], ["/nope", /^Off the meter ·/]] as const) {
+    await page.goto(path);
+    await expect(page).toHaveTitle(title);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
+  }
 });

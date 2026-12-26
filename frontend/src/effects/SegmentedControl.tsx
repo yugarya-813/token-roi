@@ -21,6 +21,8 @@ export function SegmentedControl({ options, value, onChange, label, variant }: {
   const right = useMotionValue(0);
   const width = useRef(1);
   const scaleX = useTransform(() => Math.max(0.001, (right.get() - left.get()) / width.current));
+  // the pill is scaled from the full width, so its corners are widened by the same factor and stay 6px round
+  const borderRadius = useTransform(() => `${6 / scaleX.get()}px / 6px`);
   const first = useRef(true);
 
   useLayoutEffect(() => {
@@ -64,7 +66,7 @@ export function SegmentedControl({ options, value, onChange, label, variant }: {
 
   return (
     <div ref={wrap} role="radiogroup" aria-label={label} onKeyDown={onKey} className={`seg${variant ? ` seg-${variant}` : ""}`}>
-      <motion.span aria-hidden="true" className="seg-pill" style={{ x: left, scaleX, width: "100%" }} />
+      <motion.span aria-hidden="true" className="seg-pill" style={{ x: left, scaleX, borderRadius, width: "100%" }} />
       {options.map((o, i) => (
         <button
           key={o.value}

@@ -9,6 +9,7 @@ export const LINKS = [
   { to: "/ask", label: "Ask" },
   { to: "/results", label: "Results" },
   { to: "/analysis", label: "Analysis" },
+  { to: "/budget", label: "Budget" },
   { to: "/settings", label: "Settings" },
 ];
 

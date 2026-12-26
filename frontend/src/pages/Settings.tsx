@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { PageHead } from "../components/Page";
+import { PageHead, usePageTitle } from "../components/Page";
 import { fmtBytes, fmtUsd } from "../data/policy";
 import { DEFAULTS, LIMITS, useSettings, type Settings as S } from "../data/settings";
 import { useSummary } from "../data/summary";
@@ -32,6 +32,7 @@ function step(list: number[], x: number, dir: 1 | -1): number {
 
 export function Settings() {
   const [s, set] = useSettings();
+  usePageTitle("Settings");
   const load = useSummary();
   const scan = load.state === "ready" ? load.data.scan : undefined;
   const [valueText, setValueText] = useState(s.value.toFixed(2));

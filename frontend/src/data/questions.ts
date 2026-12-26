@@ -6,7 +6,7 @@ export type LoggedRun = { correct: boolean; answer: string | null; sql: string |
   tokens: number; est_usd: number; llm_calls: number; sql_retries: number; scan_bytes: number | null; unchecked: boolean };
 export type QSetup = QuoteSetup & { tokens_range: [number, number]; run: LoggedRun };
 export type Question = { id: string; set: "bank" | "unseen"; question: string; difficulty: string;
-  gold_answer: string | null; draft_scan_bytes: number | null; prediction: "held-out fold" | "saved model";
+  traps: string[]; gold_answer: string | null; draft_scan_bytes: number | null; prediction: "held-out fold" | "saved model";
   setups: QSetup[] };
 export type QuestionsFile = { model: string; estimate_note: string; draft_cost_usd: number; questions: Question[] };
 export type QLoad = { state: "loading" } | { state: "missing" } | { state: "ready"; data: QuestionsFile };
@@ -35,6 +35,9 @@ export const setupSlug = (s: { level: string; reasoning: boolean }) => `${s.leve
 export function findSetup(q: Question, slug: string | null): QSetup | undefined {
   return q.setups.find((s) => setupSlug(s) === slug);
 }
+
+/** "L2-off" -> "L2 reasoning off" */
+export const slugName = (slug: string) => slug.replace("-", " reasoning ");
 
 /** Show a stored JSON answer as text: "cannot_answer" -> declined, lists joined. */
 export function showAnswer(a: string | null | undefined): string {

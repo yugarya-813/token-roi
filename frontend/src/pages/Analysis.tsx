@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect, useState, type MouseEvent } from "react";
-import { Loading, Missing, PageHead } from "../components/Page";
+import { Loading, Missing, PageHead, usePageTitle } from "../components/Page";
 import { Odometer } from "../effects/Odometer";
 import { useRevealGroup } from "../effects/Reveal";
 import { spring, tween, SPRING } from "../motion/tokens";
@@ -17,6 +17,7 @@ const picks = (p: Record<string, number>) => Object.entries(p).map(([k, v]) => `
 
 export function Analysis() {
   const load = useSummary();
+  usePageTitle("Analysis");
   return (
     <section className="wrap page">
       <PageHead title="Analysis" lede={<>Everything measured, in one place: cost against accuracy for every setup, how well

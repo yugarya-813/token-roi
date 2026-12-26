@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Loading, Mark, Missing, PageHead, SettingsLine } from "../components/Page";
+import { Loading, Mark, Missing, PageHead, SettingsLine, usePageTitle } from "../components/Page";
 import { choose, fmtBytes, fmtUsd, pyRound, quoteVerdicts, runCheck, type Verdict } from "../data/policy";
 import { setupSlug, showAnswer, useQuestions, type QSetup, type Question } from "../data/questions";
 import { limitBytes, useSettings, type Settings } from "../data/settings";
@@ -20,6 +20,7 @@ export function Ask() {
   const [settings] = useSettings();
   const [params, setParams] = useSearchParams();
   const qid = params.get("q") ?? "Q008";
+  usePageTitle(`Ask ${qid}`);
   return (
     <section className="wrap page">
       <PageHead title="Ask" lede={<>Pick a question and read its fare before it runs: predicted tokens, est. cost and chance

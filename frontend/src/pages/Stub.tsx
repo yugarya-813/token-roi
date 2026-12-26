@@ -1,6 +1,9 @@
+import { usePageTitle } from "../components/Page";
+
 export type StubPage = { path: string; title: string; lede: string; phase: string; plans: string[] };
 
 export function Stub({ page }: { page: StubPage }) {
+  usePageTitle(page.title);
   return (
     <section className="wrap stub">
       <h1>{page.title}</h1>
